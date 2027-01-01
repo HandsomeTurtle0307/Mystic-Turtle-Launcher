@@ -43,7 +43,6 @@
 #include <QJsonParseError>
 #include <QLabel>
 #include <QLineEdit>
-#include <QLinearGradient>
 #include <QLocale>
 #include <QMap>
 #include <QMessageBox>
@@ -130,7 +129,7 @@ public:
         setAttribute(Qt::WA_Hover, true);
         setAttribute(Qt::WA_NoSystemBackground, true);
         setAutoFillBackground(false);
-        setMinimumHeight(108);
+        setMinimumHeight(86);
 
         m_hoverAnimation->setDuration(Theme::MotionNormal);
         m_hoverAnimation->setEasingCurve(QEasingCurve::OutCubic);
@@ -182,46 +181,36 @@ protected:
         const bool pressed = isDown() && isEnabled();
         const QColor accent = Theme::Accent;
 
-        QLinearGradient surface(card.topLeft(), card.bottomLeft());
-        surface.setColorAt(0.0, blendColors(QColor(24, 33, 44), QColor(31, 43, 56), hover));
-        surface.setColorAt(1.0, blendColors(QColor(16, 24, 32), QColor(21, 31, 41), hover));
+        // Flat solid surface, same visual language as CardWidget.
+        QColor fill = blendColors(QColor(255, 255, 255, 8),
+                                  QColor(255, 255, 255, 12), hover);
+        if (pressed) {
+            fill = QColor(255, 255, 255, 5);
+        }
 
         QPainterPath clip;
-        clip.addRoundedRect(card, 14.0, 14.0);
+        clip.addRoundedRect(card, 12.0, 12.0);
         painter.setClipPath(clip);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(surface);
+        painter.setBrush(fill);
         painter.drawRect(card);
-
         if (hover > 0.01) {
-            QLinearGradient wash(card.topLeft(), card.topRight());
-            wash.setColorAt(0.0, QColor(accent.red(), accent.green(), accent.blue(),
-                                        int(28 * hover)));
-            wash.setColorAt(0.55, QColor(accent.red(), accent.green(), accent.blue(),
-                                         int(8 * hover)));
-            wash.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0));
-            painter.setBrush(wash);
+            QColor tint = accent;
+            tint.setAlphaF(0.05 * hover);
+            painter.setBrush(tint);
             painter.drawRect(card);
         }
-        if (pressed) {
-            painter.setBrush(QColor(0, 0, 0, 36));
-            painter.drawRect(card);
-        }
-
-        // subtle highlight along the top edge
-        painter.setBrush(QColor(255, 255, 255, int(14 + 14 * hover)));
-        painter.drawRect(QRectF(card.left(), card.top(), card.width(), 1.0));
         painter.setClipping(false);
 
-        QColor border = blendColors(QColor(255, 255, 255, 32),
-                                    QColor(accent.red(), accent.green(), accent.blue(), 150),
+        QColor border = blendColors(QColor(255, 255, 255, 24),
+                                    QColor(accent.red(), accent.green(), accent.blue(), 110),
                                     hover);
         if (hasFocus() && isEnabled()) {
-            border = blendColors(border, accent, 0.6);
+            border = blendColors(border, accent, 0.5);
         }
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(border, 1.0));
-        painter.drawRoundedRect(card, 14.0, 14.0);
+        painter.drawRoundedRect(card, 12.0, 12.0);
     }
 
 private:
@@ -245,8 +234,8 @@ private:
         }
         const bool active = isEnabled() && (m_hovered || isDown());
         const QIcon icon = Icons::icon(Icons::Type::ChevronRight,
-                                       active ? Theme::Accent : Theme::TextMuted, 18);
-        m_chevron->setPixmap(icon.pixmap(QSize(18, 18), 2.0));
+                                       active ? Theme::Accent : Theme::TextMuted, 16);
+        m_chevron->setPixmap(icon.pixmap(QSize(16, 16), 2.0));
     }
 
     QVariantAnimation *m_hoverAnimation = nullptr;
@@ -262,12 +251,12 @@ QLabel *makeChip(const QString &text,
                  QWidget *parent)
 {
     auto *chip = new QLabel(text, parent);
-    chip->setFont(Theme::font(11, QFont::DemiBold));
+    chip->setFont(Theme::font(10, QFont::DemiBold));
     chip->setAlignment(Qt::AlignCenter);
     chip->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     chip->setStyleSheet(QStringLiteral(
         "QLabel { color: %1; background: %2; border: 1px solid %3;"
-        " border-radius: 9px; padding: 2px 8px; }")
+        " border-radius: 8px; padding: 1px 7px; }")
         .arg(foreground, background, border));
     return chip;
 }
@@ -1255,7 +1244,7 @@ DownloadModsPage::DownloadModsPage(const QString &projectType,
     m_resultsContent->setAttribute(Qt::WA_NoSystemBackground);
     m_resultsLayout = new QVBoxLayout(m_resultsContent);
     m_resultsLayout->setContentsMargins(0, 0, 7, 4);
-    m_resultsLayout->setSpacing(11);
+    m_resultsLayout->setSpacing(9);
     m_resultsLayout->addStretch(1);
     m_loadingWidget = new QWidget(m_resultsContent);
     auto *loadingLayout = new QVBoxLayout(m_loadingWidget);
@@ -1590,41 +1579,41 @@ void DownloadModsPage::handleSearchReply()
         auto *row = new SearchResultCard(m_resultsContent);
         row->setToolTip(QStringLiteral("查看%1详情").arg(m_categoryName));
         auto *layout = new QHBoxLayout(row);
-        layout->setContentsMargins(16, 14, 14, 14);
-        layout->setSpacing(16);
+        layout->setContentsMargins(14, 11, 12, 11);
+        layout->setSpacing(12);
 
         auto *icon = new QLabel(row);
-        icon->setFixedSize(60, 60);
+        icon->setFixedSize(48, 48);
         icon->setAlignment(Qt::AlignCenter);
         icon->setAttribute(Qt::WA_TransparentForMouseEvents);
-        icon->setFont(Theme::font(22, QFont::DemiBold));
+        icon->setFont(Theme::font(18, QFont::DemiBold));
         icon->setStyleSheet(QStringLiteral(
-            "QLabel { background: rgba(255, 255, 255, 10);"
-            "border: 1px solid rgba(255, 255, 255, 18); border-radius: 14px;"
+            "QLabel { background: rgba(255, 255, 255, 9);"
+            "border: 1px solid rgba(255, 255, 255, 16); border-radius: 11px;"
             "color: rgba(241, 246, 243, 140); }"));
         icon->setText(title.left(1).toUpper());
         layout->addWidget(icon, 0, Qt::AlignVCenter);
         setRemoteIcon(m_network, project.value(QStringLiteral("icon_url")).toString(),
-                      icon, QSize(46, 46));
+                      icon, QSize(36, 36));
 
         auto *text = new QVBoxLayout();
         text->setContentsMargins(0, 0, 0, 0);
-        text->setSpacing(6);
+        text->setSpacing(3);
         auto *titleRow = new QHBoxLayout();
         titleRow->setContentsMargins(0, 0, 0, 0);
-        titleRow->setSpacing(8);
-        titleRow->addWidget(Theme::label(title, 17, QFont::DemiBold,
+        titleRow->setSpacing(7);
+        titleRow->addWidget(Theme::label(title, 15, QFont::DemiBold,
                                          Theme::TextPrimary, row),
                             0, Qt::AlignVCenter);
         const QString slug = project.value(QStringLiteral("slug")).toString();
         if (!slug.isEmpty() && slug.compare(title, Qt::CaseInsensitive) != 0) {
             auto *slugLabel = new QLabel(slug, row);
-            slugLabel->setFont(Theme::font(11, QFont::DemiBold));
+            slugLabel->setFont(Theme::font(10, QFont::DemiBold));
             slugLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
             slugLabel->setStyleSheet(QStringLiteral(
-                "QLabel { color: %1; background: rgba(255, 255, 255, 9);"
-                "border: 1px solid rgba(255, 255, 255, 14); border-radius: 7px;"
-                "padding: 1px 7px; }")
+                "QLabel { color: %1; background: rgba(255, 255, 255, 8);"
+                "border: 1px solid rgba(255, 255, 255, 12); border-radius: 6px;"
+                "padding: 1px 6px; }")
                 .arg(Theme::TextMuted.name()));
             titleRow->addWidget(slugLabel, 0, Qt::AlignVCenter);
         }
@@ -1635,7 +1624,7 @@ void DownloadModsPage::handleSearchReply()
             project.value(QStringLiteral("description")).toString();
         if (!descriptionText.isEmpty()) {
             auto *description = new ElidedLabel(descriptionText, row);
-            description->setFont(Theme::font(13, QFont::Normal));
+            description->setFont(Theme::font(12, QFont::Normal));
             description->setAttribute(Qt::WA_TransparentForMouseEvents);
             description->setStyleSheet(
                 QStringLiteral("color: %1; background: transparent;")
@@ -1667,8 +1656,8 @@ void DownloadModsPage::handleSearchReply()
                     project.value(QStringLiteral("date_modified")).toString()));
 
         auto *metaRow = new QHBoxLayout();
-        metaRow->setContentsMargins(0, 2, 0, 0);
-        metaRow->setSpacing(6);
+        metaRow->setContentsMargins(0, 1, 0, 0);
+        metaRow->setSpacing(5);
         if (loaderNames.isEmpty()) {
             metaRow->addWidget(makeChip(QStringLiteral("加载器未标注"),
                                         Theme::TextMuted.name(),
@@ -1692,7 +1681,7 @@ void DownloadModsPage::handleSearchReply()
         layout->addLayout(text, 1);
 
         auto *chevron = new QLabel(row);
-        chevron->setFixedSize(22, 22);
+        chevron->setFixedSize(18, 18);
         chevron->setAlignment(Qt::AlignCenter);
         chevron->setAttribute(Qt::WA_TransparentForMouseEvents);
         layout->addWidget(chevron, 0, Qt::AlignVCenter);
