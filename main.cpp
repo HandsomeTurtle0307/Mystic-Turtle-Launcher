@@ -131,7 +131,11 @@ int main(int argc, char *argv[])
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 
     QApplication app(argc, argv);
-    QApplication::setApplicationVersion(QStringLiteral("3.0.0"));
+    // 版本号由 CMakeLists.txt 的 project(... VERSION ...) 统一提供。
+#ifndef MYSTIC_TURTLE_VERSION
+#error "MYSTIC_TURTLE_VERSION must be defined by the build system (see CMakeLists.txt)"
+#endif
+    QApplication::setApplicationVersion(QStringLiteral(MYSTIC_TURTLE_VERSION));
     QLocale::setDefault(QLocale(QLocale::Chinese, QLocale::China));
 
     QCoreApplication::setOrganizationName(QStringLiteral("MysticTurtle"));

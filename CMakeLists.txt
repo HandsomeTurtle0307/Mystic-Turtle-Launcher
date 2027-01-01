@@ -185,6 +185,10 @@ target_include_directories(Mystic-Turtle-Launcher
         ${CMAKE_CURRENT_SOURCE_DIR}/src/widgets
 )
 
+target_compile_definitions(Mystic-Turtle-Launcher PRIVATE
+    MYSTIC_TURTLE_VERSION="${PROJECT_VERSION}"
+)
+
 target_link_libraries(Mystic-Turtle-Launcher
     PRIVATE
         Qt6::Core

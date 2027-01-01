@@ -1,8 +1,8 @@
 # MysticTurtle Launcher
 
 ![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=c%2B%2B)
-![Qt](https://img.shields.io/badge/Qt-6.11.2-41CD52?logo=qt)
-![CMake](https://img.shields.io/badge/CMake-3.19%2B-064F8C?logo=cmake)
+![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52?logo=qt)
+![CMake](https://img.shields.io/badge/CMake-3.21%2B-064F8C?logo=cmake)
 ![Minecraft](https://img.shields.io/badge/Minecraft-Launcher-62B47A?logo=minecraft)
 ![Status](https://img.shields.io/badge/Status-Active-brightgreen)
 
@@ -328,13 +328,13 @@ Windows native 库先按上表路径下载并缓存；启动阶段再把其中�
 
 ## 构建
 
-需要安装 **Qt 6.11.2 MinGW 64-bit** 套件（包含 Qt Widgets / Gui / Core / Network）。
+需要安装 **Qt 6.5 及以上版本** 的 MinGW 64-bit 套件（包含 Qt Widgets / Gui / Core / Network / Concurrent）。作者开发环境使用 Qt 6.11.2，下文脚本与示例路径均以 6.11.2 为准；实际安装版本更高时，修改对应路径即可。
 项目使用 **CMake + MinGW Makefiles**，编译器为 `g++` / `gcc`。
 
 ### Qt Creator
 
 1. 用 Qt Creator 打开根目录的 `CMakeLists.txt`
-2. 选择 **Desktop Qt 6.11.2 MinGW 64-bit** 套件
+2. 选择 **Desktop Qt 6.5 及以上 MinGW 64-bit** 套件（作者使用 Qt 6.11.2）
 3. 构建并运行 `Mystic-Turtle-Launcher`
 
 ### 命令行
