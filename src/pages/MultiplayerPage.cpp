@@ -355,6 +355,43 @@ void MultiplayerPage::updateNodeStatus(const QVector<EasyTierPeerInfo> &peers)
             12, QFont::Normal, Theme::TextSecondary, container);
         hint->setWordWrap(true);
         m_nodesLayout->addWidget(hint);
+
+        // 未连接时保留一行图例，让卡片看起来就是节点状态面板，而不是一条空说明。
+        auto *legend = new QWidget(container);
+        legend->setAttribute(Qt::WA_NoSystemBackground);
+        auto *legendLayout = new QHBoxLayout(legend);
+        legendLayout->setContentsMargins(0, 2, 0, 0);
+        legendLayout->setSpacing(6);
+        struct LegendItem {
+            QColor color;
+            const char *text;
+        };
+        const LegendItem items[] = {
+            {Theme::TextMuted, "本机"},
+            {Theme::Accent, "直连"},
+            {Theme::Blue, "中继"},
+            {Theme::Amber, "公共节点"},
+        };
+        for (int i = 0; i < 4; ++i) {
+            if (i > 0) {
+                legendLayout->addSpacing(8);
+            }
+            auto *dot = new QLabel(QStringLiteral("●"), legend);
+            dot->setFont(Theme::font(10));
+            dot->setStyleSheet(QStringLiteral("color: %1; background: transparent;")
+                                   .arg(items[i].color.name()));
+            legendLayout->addWidget(dot, 0, Qt::AlignVCenter);
+            legendLayout->addWidget(
+                Theme::label(QString::fromUtf8(items[i].text), 11, QFont::Normal,
+                             Theme::TextMuted, legend),
+                0, Qt::AlignVCenter);
+        }
+        legendLayout->addStretch();
+        legendLayout->addWidget(
+            Theme::label(QStringLiteral("延迟 · 丢包 · 实时流量"), 11,
+                         QFont::Normal, Theme::TextMuted, legend),
+            0, Qt::AlignVCenter);
+        m_nodesLayout->addWidget(legend);
         return;
     }
 
