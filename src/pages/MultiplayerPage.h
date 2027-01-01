@@ -11,11 +11,13 @@
 
 #include <QWidget>
 #include <QStringList>
+#include <QVector>
 
 #include <functional>
 
+#include "network/EasyTierProcess.h"
+
 class AccentButton;
-class EasyTierProcess;
 class QFile;
 class QLabel;
 class QLineEdit;
@@ -24,6 +26,7 @@ class QNetworkReply;
 class QPlainTextEdit;
 class QStackedWidget;
 class QTimer;
+class QVBoxLayout;
 
 class MultiplayerPage : public QWidget
 {
@@ -64,6 +67,8 @@ private:
     void setInputsEnabled(bool enabled);
     void resetConnectionUi(const QString &topState, const QString &createStatus,
                            const QString &joinStatus);
+    void updateNodeStatus(const QVector<EasyTierPeerInfo> &peers);
+    QWidget *buildNodesCard();
     QLineEdit *makeInput(const QString &placeholder, const QString &text,
                          QWidget *parent);
     QWidget *buildCreateCard();
@@ -72,6 +77,9 @@ private:
     QWidget *buildConsole();
 
     QLabel *m_connectionState = nullptr;
+    QWidget *m_nodesCard = nullptr;
+    QLabel *m_nodesSummary = nullptr;
+    QVBoxLayout *m_nodesLayout = nullptr;
     QLineEdit *m_roomName = nullptr;
     QLineEdit *m_roomPassword = nullptr;
     QLineEdit *m_virtualIp = nullptr;

@@ -57,6 +57,36 @@ QString maskedArgumentList(const QStringList &arguments)
     return printable.join(QLatin1Char(' '));
 }
 
+QString normalizedMetric(const QString &text)
+{
+    const QString value = text.trimmed();
+    if (value.isEmpty() || value == QStringLiteral("-") || value == QStringLiteral("*")) {
+        return QString();
+    }
+    return value;
+}
+
+qint64 parseByteCount(const QString &text)
+{
+    static const QRegularExpression pattern(
+        QStringLiteral("^([0-9]+(?:\\.[0-9]+)?)\\s*([A-Za-z]*)$"));
+    const QRegularExpressionMatch match = pattern.match(text.trimmed());
+    if (!match.hasMatch()) {
+        return -1;
+    }
+    const double number = match.captured(1).toDouble();
+    const QString unit = match.captured(2).toLower();
+    double multiplier = 1.0;
+    if (unit.startsWith(QLatin1Char('k'))) {
+        multiplier = 1024.0;
+    } else if (unit.startsWith(QLatin1Char('m'))) {
+        multiplier = 1024.0 * 1024.0;
+    } else if (unit.startsWith(QLatin1Char('g'))) {
+        multiplier = 1024.0 * 1024.0 * 1024.0;
+    }
+    return qint64(number * multiplier);
+}
+
 QString normalizedVirtualIp(const QString &value)
 {
     QString ip = value.trimmed();
@@ -357,6 +387,9 @@ void EasyTierProcess::stop()
     }
     m_stopping = false;
     m_connectedEmitted = false;
+    m_previousTraffic.clear();
+    m_trafficClock.invalidate();
+    emit peersUpdated(QVector<EasyTierPeerInfo>());
     if (m_state != QStringLiteral("disconnected")) {
         setState(QStringLiteral("disconnected"));
     }
@@ -441,13 +474,23 @@ void EasyTierProcess::queryPeers()
         process->deleteLater();
 
         // easytier-cli peer prints a table whose columns start with ipv4,
-        // hostname and cost. Only rows with a virtual IP that are not the local
-        // node (cost == Local) and not a public relay count as real peers.
+        // hostname, cost, lat(ms), loss, rx, tx, tunnel, NAT and version.
         int ipv4Column = 0;
         int hostnameColumn = 1;
         int costColumn = 2;
+        int latencyColumn = 3;
+        int lossColumn = 4;
+        int rxColumn = 5;
+        int txColumn = 6;
+        int tunnelColumn = 7;
+        int natColumn = 8;
         bool headerSeen = false;
-        QStringList peerIps;
+        const qint64 elapsedMs = m_trafficClock.isValid()
+            ? m_trafficClock.elapsed()
+            : 0;
+        const bool canComputeRate = elapsedMs > 0;
+        QHash<QString, QPair<qint64, qint64>> currentTraffic;
+        QVector<EasyTierPeerInfo> peers;
         const QRegularExpression ipRegex(
             QStringLiteral("^(?:\\d{1,3}\\.){3}\\d{1,3}$"));
         const QStringList lines = output.split(
@@ -469,41 +512,122 @@ void EasyTierProcess::queryPeers()
             }
             if (!headerSeen) {
                 const int ipv4Index = cells.indexOf(QStringLiteral("ipv4"));
-                if (ipv4Index >= 0) {
-                    headerSeen = true;
-                    ipv4Column = ipv4Index;
-                    const int hostnameIndex = cells.indexOf(QStringLiteral("hostname"));
-                    if (hostnameIndex >= 0) {
-                        hostnameColumn = hostnameIndex;
-                    }
-                    const int costIndex = cells.indexOf(QStringLiteral("cost"));
-                    if (costIndex >= 0) {
-                        costColumn = costIndex;
-                    }
+                if (ipv4Index < 0) {
+                    continue;
                 }
+                headerSeen = true;
+                ipv4Column = ipv4Index;
+                const auto findColumn = [&cells](const QStringList &names) {
+                    for (int i = 0; i < cells.size(); ++i) {
+                        const QString lower = cells.at(i).toLower();
+                        for (const QString &name : names) {
+                            if (lower == name) {
+                                return i;
+                            }
+                        }
+                    }
+                    return -1;
+                };
+                const auto findContains = [&cells](const QString &needle) {
+                    for (int i = 0; i < cells.size(); ++i) {
+                        if (cells.at(i).toLower().contains(needle)) {
+                            return i;
+                        }
+                    }
+                    return -1;
+                };
+                const int hostnameIndex = findColumn({QStringLiteral("hostname")});
+                const int costIndex = findColumn({QStringLiteral("cost")});
+                const int latencyIndex = qMax(
+                    findColumn({QStringLiteral("lat(ms)"), QStringLiteral("lat_ms"),
+                                QStringLiteral("latency")}),
+                    findContains(QStringLiteral("lat")));
+                const int lossIndex = qMax(
+                    findColumn({QStringLiteral("loss"), QStringLiteral("loss_rate")}),
+                    findContains(QStringLiteral("loss")));
+                const int rxIndex = findColumn({QStringLiteral("rx"), QStringLiteral("rx_bytes")});
+                const int txIndex = findColumn({QStringLiteral("tx"), QStringLiteral("tx_bytes")});
+                const int tunnelIndex = findColumn({QStringLiteral("tunnel"),
+                                                    QStringLiteral("tunnel_proto")});
+                const int natIndex = findContains(QStringLiteral("nat"));
+                if (hostnameIndex >= 0) hostnameColumn = hostnameIndex;
+                if (costIndex >= 0) costColumn = costIndex;
+                if (latencyIndex >= 0) latencyColumn = latencyIndex;
+                if (lossIndex >= 0) lossColumn = lossIndex;
+                if (rxIndex >= 0) rxColumn = rxIndex;
+                if (txIndex >= 0) txColumn = txIndex;
+                if (tunnelIndex >= 0) tunnelColumn = tunnelIndex;
+                if (natIndex >= 0) natColumn = natIndex;
                 continue;
             }
-            if (cells.size() <= qMax(ipv4Column, qMax(hostnameColumn, costColumn))) {
+            const int maxColumn = qMax(
+                ipv4Column,
+                qMax(hostnameColumn,
+                     qMax(costColumn,
+                          qMax(latencyColumn,
+                               qMax(lossColumn,
+                                    qMax(rxColumn,
+                                         qMax(txColumn,
+                                              qMax(tunnelColumn, natColumn))))))));
+            if (cells.size() <= maxColumn) {
                 continue;
             }
-            const QString ipv4 = cells.at(ipv4Column);
-            const QString hostname = cells.at(hostnameColumn);
-            const QString cost = cells.at(costColumn);
-            if (ipv4.isEmpty() || !ipRegex.match(ipv4).hasMatch()) {
+            if (!ipRegex.match(cells.at(ipv4Column)).hasMatch()
+                && !cells.at(ipv4Column).isEmpty()) {
                 continue;
             }
-            if (cost.compare(QStringLiteral("Local"), Qt::CaseInsensitive) == 0) {
+            EasyTierPeerInfo info;
+            info.ipv4 = cells.at(ipv4Column);
+            info.hostname = cells.at(hostnameColumn);
+            info.cost = cells.at(costColumn);
+            info.latencyText = normalizedMetric(cells.at(latencyColumn));
+            info.lossText = normalizedMetric(cells.at(lossColumn));
+            info.tunnel = cells.at(tunnelColumn);
+            info.natType = cells.at(natColumn);
+            info.isLocal = info.cost.compare(QStringLiteral("Local"),
+                                             Qt::CaseInsensitive) == 0;
+            info.isPublicServer =
+                info.hostname.contains(QStringLiteral("PublicServer"),
+                                       Qt::CaseInsensitive)
+                || info.hostname.contains(QStringLiteral("public node"),
+                                          Qt::CaseInsensitive);
+            const qint64 rxBytes = parseByteCount(cells.at(rxColumn));
+            const qint64 txBytes = parseByteCount(cells.at(txColumn));
+            if (rxBytes >= 0 && txBytes >= 0) {
+                const QString key = info.hostname + QLatin1Char('|') + info.ipv4;
+                const auto previous = m_previousTraffic.constFind(key);
+                if (canComputeRate && previous != m_previousTraffic.constEnd()) {
+                    const qint64 rxDelta = qMax<qint64>(0, rxBytes - previous->first);
+                    const qint64 txDelta = qMax<qint64>(0, txBytes - previous->second);
+                    info.rxBytesPerSecond = rxDelta * 1000 / elapsedMs;
+                    info.txBytesPerSecond = txDelta * 1000 / elapsedMs;
+                } else {
+                    info.rxBytesPerSecond = 0;
+                    info.txBytesPerSecond = 0;
+                }
+                currentTraffic.insert(key, qMakePair(rxBytes, txBytes));
+            }
+            if (info.ipv4.isEmpty() && !info.isLocal && !info.isPublicServer) {
                 continue;
             }
-            if (hostname.contains(QStringLiteral("PublicServer"), Qt::CaseInsensitive)) {
+            peers.append(info);
+        }
+        m_previousTraffic = currentTraffic;
+        m_trafficClock.restart();
+        emit peersUpdated(peers);
+
+        QStringList peerIps;
+        for (const EasyTierPeerInfo &peer : peers) {
+            if (peer.isLocal || peer.isPublicServer || peer.ipv4.isEmpty()
+                || !ipRegex.match(peer.ipv4).hasMatch()) {
                 continue;
             }
-            if (ipv4 == QStringLiteral("0.0.0.0")
-                || ipv4.startsWith(QStringLiteral("127."))) {
+            if (peer.ipv4 == QStringLiteral("0.0.0.0")
+                || peer.ipv4.startsWith(QStringLiteral("127."))) {
                 continue;
             }
-            if (!peerIps.contains(ipv4)) {
-                peerIps.append(ipv4);
+            if (!peerIps.contains(peer.ipv4)) {
+                peerIps.append(peer.ipv4);
             }
         }
 

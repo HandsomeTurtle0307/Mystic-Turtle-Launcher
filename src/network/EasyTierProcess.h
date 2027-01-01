@@ -9,12 +9,31 @@
 
 #pragma once
 
+#include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
+#include <QPair>
 #include <QProcess>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 class QTimer;
+
+struct EasyTierPeerInfo
+{
+    QString ipv4;
+    QString hostname;
+    QString cost;
+    QString latencyText;
+    QString lossText;
+    QString tunnel;
+    QString natType;
+    qint64 rxBytesPerSecond = -1;
+    qint64 txBytesPerSecond = -1;
+    bool isLocal = false;
+    bool isPublicServer = false;
+};
 
 class EasyTierProcess : public QObject
 {
@@ -37,6 +56,7 @@ signals:
     void logLine(const QString &line);
     void stateChanged(const QString &state);
     void errorOccurred(const QString &message);
+    void peersUpdated(const QVector<EasyTierPeerInfo> &peers);
 
 private:
     void startWithArguments(const QStringList &arguments);
@@ -58,6 +78,8 @@ private:
     bool m_connectedEmitted = false;
     bool m_cliAvailable = true;
     bool m_cliErrorLogged = false;
+    QHash<QString, QPair<qint64, qint64>> m_previousTraffic;
+    QElapsedTimer m_trafficClock;
 #ifdef Q_OS_WIN
     void *m_jobHandle = nullptr;
 #endif

@@ -86,6 +86,18 @@ QString bareVirtualIp(const QString &value)
     return ip.isEmpty() ? QStringLiteral("10.126.126.1") : ip;
 }
 
+QString formatByteRate(qint64 bytesPerSecond)
+{
+    if (bytesPerSecond < 1024) {
+        return QStringLiteral("%1 B/s").arg(bytesPerSecond);
+    }
+    if (bytesPerSecond < 1024 * 1024) {
+        return QStringLiteral("%1 KB/s").arg(bytesPerSecond / 1024.0, 0, 'f', 1);
+    }
+    return QStringLiteral("%1 MB/s")
+        .arg(bytesPerSecond / (1024.0 * 1024.0), 0, 'f', 2);
+}
+
 } // namespace
 
 MultiplayerPage::MultiplayerPage(QWidget *parent)
@@ -119,6 +131,8 @@ MultiplayerPage::MultiplayerPage(QWidget *parent)
             this, &MultiplayerPage::appendLog);
     connect(m_easyTier, &EasyTierProcess::stateChanged,
             this, &MultiplayerPage::handleEasyTierState);
+    connect(m_easyTier, &EasyTierProcess::peersUpdated,
+            this, &MultiplayerPage::updateNodeStatus);
     connect(m_easyTier, &EasyTierProcess::errorOccurred,
             this, [this](const QString &message) {
         setConnectionState(QStringLiteral("连接失败"));
@@ -214,6 +228,10 @@ MultiplayerPage::MultiplayerPage(QWidget *parent)
     tabs->addWidget(logTab);
     tabs->addStretch();
     root->addLayout(tabs);
+    root->addSpacing(10);
+    m_nodesCard = buildNodesCard();
+    root->addWidget(m_nodesCard);
+    root->addSpacing(4);
 
     m_modeStack = new QStackedWidget(this);
     m_modeStack->setAttribute(Qt::WA_NoSystemBackground);
@@ -276,6 +294,190 @@ QLineEdit *MultiplayerPage::makeInput(const QString &placeholder,
     input->setFont(Theme::font(14));
     input->setClearButtonEnabled(false);
     return input;
+}
+
+QWidget *MultiplayerPage::buildNodesCard()
+{
+    auto *card = new CardWidget(this);
+    card->setAccentColor(Theme::Blue);
+    card->setCornerRadius(14);
+    card->setInteractive(false);
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(18, 14, 18, 14);
+    layout->setSpacing(8);
+
+    auto *header = new QHBoxLayout();
+    header->setContentsMargins(0, 0, 0, 0);
+    header->setSpacing(10);
+    header->addWidget(Theme::label(QStringLiteral("节点状态"), 16,
+                                   QFont::DemiBold, Theme::TextPrimary, card));
+    m_nodesSummary = Theme::label(QString(), 12, QFont::Normal,
+                                  Theme::TextSecondary, card);
+    header->addStretch();
+    header->addWidget(m_nodesSummary);
+    layout->addLayout(header);
+
+    auto *container = new QWidget(card);
+    container->setAttribute(Qt::WA_NoSystemBackground);
+    m_nodesLayout = new QVBoxLayout(container);
+    m_nodesLayout->setContentsMargins(0, 0, 0, 0);
+    m_nodesLayout->setSpacing(4);
+    layout->addWidget(container);
+
+    updateNodeStatus(QVector<EasyTierPeerInfo>());
+    return card;
+}
+
+void MultiplayerPage::updateNodeStatus(const QVector<EasyTierPeerInfo> &peers)
+{
+    if (!m_nodesLayout || !m_nodesSummary) {
+        return;
+    }
+    while (QLayoutItem *item = m_nodesLayout->takeAt(0)) {
+        if (QWidget *widget = item->widget()) {
+            widget->deleteLater();
+        }
+        delete item;
+    }
+    auto *container = qobject_cast<QWidget *>(m_nodesLayout->parent());
+    if (!container) {
+        return;
+    }
+
+    if (peers.isEmpty()) {
+        const bool running = m_easyTier && m_easyTier->isRunning();
+        m_nodesSummary->setText(running ? QStringLiteral("正在连接…")
+                                        : QStringLiteral("未连接"));
+        auto *hint = Theme::label(
+            running ? QStringLiteral("正在获取节点状态，首次连接通常需要几秒钟。")
+                    : QStringLiteral("启动联机后，这里会实时显示节点延迟、丢包和流量。"),
+            12, QFont::Normal, Theme::TextSecondary, container);
+        hint->setWordWrap(true);
+        m_nodesLayout->addWidget(hint);
+        return;
+    }
+
+    int remoteCount = 0;
+    for (const EasyTierPeerInfo &peer : peers) {
+        if (!peer.isLocal) {
+            ++remoteCount;
+        }
+    }
+    m_nodesSummary->setText(QStringLiteral("%1 个已连接节点 · 每 2 秒刷新").arg(remoteCount));
+
+    for (const EasyTierPeerInfo &peer : peers) {
+        auto *row = new QWidget(container);
+        row->setAttribute(Qt::WA_NoSystemBackground);
+        auto *rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 3, 0, 3);
+        rowLayout->setSpacing(8);
+
+        const bool relay = !peer.isPublicServer && !peer.isLocal
+            && peer.cost.compare(QStringLiteral("p2p"), Qt::CaseInsensitive) != 0;
+        QColor dotColor = Theme::TextMuted;
+        if (peer.isPublicServer) {
+            dotColor = Theme::Amber;
+        } else if (!peer.isLocal) {
+            dotColor = relay ? Theme::Blue : Theme::Accent;
+        }
+        auto *dot = new QLabel(QStringLiteral("●"), row);
+        dot->setStyleSheet(QStringLiteral("color: %1; background: transparent;")
+                               .arg(dotColor.name()));
+        rowLayout->addWidget(dot, 0, Qt::AlignVCenter);
+
+        QString displayName = peer.hostname.trimmed();
+        if (peer.isLocal) {
+            displayName = QStringLiteral("本机");
+        } else if (peer.isPublicServer) {
+            displayName = QStringLiteral("公共节点");
+        } else if (displayName.isEmpty()) {
+            displayName = peer.ipv4.isEmpty() ? QStringLiteral("未知节点") : peer.ipv4;
+        }
+        auto *nameLabel = Theme::label(displayName, 13, QFont::DemiBold,
+                                       Theme::TextPrimary, row);
+        nameLabel->setToolTip(peer.hostname);
+        rowLayout->addWidget(nameLabel, 0, Qt::AlignVCenter);
+
+        if (!peer.ipv4.isEmpty()) {
+            auto *ipLabel = new QLabel(peer.ipv4, row);
+            ipLabel->setFont(QFont(QStringLiteral("Consolas"), 11));
+            ipLabel->setStyleSheet(QStringLiteral("color: %1; background: transparent;")
+                                       .arg(Theme::TextSecondary.name()));
+            rowLayout->addWidget(ipLabel, 0, Qt::AlignVCenter);
+        }
+
+        if (peer.isLocal) {
+            rowLayout->addWidget(Theme::badge(
+                QStringLiteral("本机"), Theme::TextSecondary,
+                QColor(255, 255, 255, 10), row, QColor(255, 255, 255, 18)));
+        } else if (peer.isPublicServer) {
+            rowLayout->addWidget(Theme::badge(
+                QStringLiteral("公共节点"), Theme::Amber,
+                QColor(Theme::Amber.red(), Theme::Amber.green(), Theme::Amber.blue(), 18),
+                row,
+                QColor(Theme::Amber.red(), Theme::Amber.green(), Theme::Amber.blue(), 55)));
+        } else if (relay) {
+            rowLayout->addWidget(Theme::badge(
+                QStringLiteral("中继"), Theme::Blue,
+                QColor(Theme::Blue.red(), Theme::Blue.green(), Theme::Blue.blue(), 18),
+                row,
+                QColor(Theme::Blue.red(), Theme::Blue.green(), Theme::Blue.blue(), 55)));
+        } else {
+            rowLayout->addWidget(Theme::badge(
+                QStringLiteral("直连"), Theme::Accent,
+                QColor(Theme::Accent.red(), Theme::Accent.green(), Theme::Accent.blue(), 18),
+                row,
+                QColor(Theme::Accent.red(), Theme::Accent.green(), Theme::Accent.blue(), 55)));
+        }
+        rowLayout->addStretch();
+
+        const QString latencyText = peer.latencyText.isEmpty()
+            ? QStringLiteral("延迟 —")
+            : QStringLiteral("延迟 %1 ms").arg(peer.latencyText);
+        rowLayout->addWidget(Theme::label(
+            latencyText, 12, QFont::DemiBold,
+            peer.latencyText.isEmpty() ? Theme::TextMuted : Theme::TextPrimary, row),
+            0, Qt::AlignVCenter);
+
+        QString lossDisplay = QStringLiteral("丢包 —");
+        QColor lossColor = Theme::TextMuted;
+        if (!peer.lossText.isEmpty()) {
+            QString raw = peer.lossText;
+            raw.remove(QLatin1Char('%'));
+            bool ok = false;
+            const double loss = raw.toDouble(&ok);
+            QString lossValue = peer.lossText;
+            if (!lossValue.endsWith(QLatin1Char('%'))) {
+                lossValue += QLatin1Char('%');
+            }
+            lossDisplay = QStringLiteral("丢包 %1").arg(lossValue);
+            if (ok) {
+                if (loss <= 0.05) {
+                    lossColor = Theme::Accent;
+                } else if (loss < 5.0) {
+                    lossColor = Theme::Amber;
+                } else {
+                    lossColor = Theme::Danger;
+                }
+            }
+        }
+        rowLayout->addWidget(Theme::label(lossDisplay, 12, QFont::DemiBold,
+                                          lossColor, row),
+                             0, Qt::AlignVCenter);
+
+        if (peer.rxBytesPerSecond >= 0 && peer.txBytesPerSecond >= 0) {
+            auto *trafficLabel = Theme::label(
+                QStringLiteral("↓ %1  ↑ %2")
+                    .arg(formatByteRate(peer.rxBytesPerSecond),
+                         formatByteRate(peer.txBytesPerSecond)),
+                11, QFont::Normal, Theme::TextSecondary, row);
+            trafficLabel->setToolTip(QStringLiteral("实时流量（约每 2 秒更新）"));
+            rowLayout->addWidget(trafficLabel, 0, Qt::AlignVCenter);
+        }
+
+        m_nodesLayout->addWidget(row);
+    }
 }
 
 QWidget *MultiplayerPage::buildCreateCard()
@@ -983,11 +1185,13 @@ void MultiplayerPage::resetConnectionUi(const QString &topState,
     if (m_joinButton) {
         m_joinButton->setEnabled(true);
     }
+    updateNodeStatus(QVector<EasyTierPeerInfo>());
 }
 
 void MultiplayerPage::handleEasyTierState(const QString &state)
 {
     if (state == QStringLiteral("starting")) {
+        updateNodeStatus(QVector<EasyTierPeerInfo>());
         setConnectionState(QStringLiteral("正在连接..."));
         if (m_connectTimeout) m_connectTimeout->start();
         if (m_createMode) {
