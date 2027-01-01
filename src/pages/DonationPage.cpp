@@ -90,8 +90,7 @@ DonationPage::DonationPage(QWidget *parent)
         "QLabel { color: #D7E2E5; font-size: 13px; line-height: 155%; }"));
     intro->setText(QStringLiteral(
         "感谢你使用 MysticTurtle！如果你觉得这个小软件还不错，欢迎扫码请作者吃点好吃的，"
-        "或者赞助一点点的 Token！<br>"
-        "（毕竟这软件不少代码是 AI 写的，我现在三天就能用完一个月的模型额度，呜~）"));
+        "或者赞助一点点的 Token！"));
     message->addWidget(intro);
     message->addSpacing(2);
 
