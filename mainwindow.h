@@ -46,10 +46,12 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void changeEvent(QEvent *event) override;
-    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 
 private:
     void setupUi();
+    void setupResizeHandles();
+    void layoutResizeHandles();
+    void raiseResizeHandles();
     void navigateTo(int index);
     void animatePageTo(int index);
     void stopPageTransition();
@@ -98,6 +100,7 @@ private:
     bool m_acrylicEnabled = false;
     bool m_animationsEnabled = true;
     bool m_nativeEffectsApplied = false;
+    QWidget *m_resizeHandles[8] = {};
 
     QLabel *m_toast = nullptr;
     QGraphicsOpacityEffect *m_toastEffect = nullptr;

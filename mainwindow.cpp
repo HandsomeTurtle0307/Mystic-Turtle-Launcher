@@ -51,6 +51,7 @@
 #include <QLabel>
 #include <QLinearGradient>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
@@ -362,6 +363,107 @@ QString readLaunchLog(const QString &path)
     return QString::fromLocal8Bit(contents).trimmed();
 }
 
+// Transparent edge/corner grip for the frameless main window. Resizing is done
+// in Qt geometry (logical pixels), so it works at any DPI scale and does not
+// rely on WS_THICKFRAME being present on the native window.
+class ResizeHandle : public QWidget
+{
+public:
+    ResizeHandle(QWidget *parent, Qt::Edges edges)
+        : QWidget(parent)
+        , m_edges(edges)
+    {
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAutoFillBackground(false);
+        setMouseTracking(true);
+        updateCursorShape();
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        QWidget *topLevel = window();
+        if (event->button() != Qt::LeftButton || !topLevel || topLevel->isMaximized()
+            || topLevel->isFullScreen()) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+        m_resizing = true;
+        m_startGlobal = event->globalPosition().toPoint();
+        m_startGeometry = topLevel->geometry();
+        grabMouse();
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!m_resizing) {
+            QWidget::mouseMoveEvent(event);
+            return;
+        }
+        QWidget *topLevel = window();
+        if (!topLevel) {
+            return;
+        }
+        const QPoint delta = event->globalPosition().toPoint() - m_startGlobal;
+        const QSize minimum = topLevel->minimumSize();
+        int left = m_startGeometry.left();
+        int top = m_startGeometry.top();
+        int right = m_startGeometry.right();
+        int bottom = m_startGeometry.bottom();
+
+        if (m_edges.testFlag(Qt::LeftEdge)) {
+            left = qMin(left + delta.x(), right - minimum.width() + 1);
+        }
+        if (m_edges.testFlag(Qt::RightEdge)) {
+            right = qMax(right + delta.x(), left + minimum.width() - 1);
+        }
+        if (m_edges.testFlag(Qt::TopEdge)) {
+            top = qMin(top + delta.y(), bottom - minimum.height() + 1);
+        }
+        if (m_edges.testFlag(Qt::BottomEdge)) {
+            bottom = qMax(bottom + delta.y(), top + minimum.height() - 1);
+        }
+        topLevel->setGeometry(QRect(QPoint(left, top), QPoint(right, bottom)));
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (m_resizing && event->button() == Qt::LeftButton) {
+            m_resizing = false;
+            releaseMouse();
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
+    }
+
+private:
+    void updateCursorShape()
+    {
+        const bool horizontal =
+            m_edges.testFlag(Qt::LeftEdge) || m_edges.testFlag(Qt::RightEdge);
+        const bool vertical =
+            m_edges.testFlag(Qt::TopEdge) || m_edges.testFlag(Qt::BottomEdge);
+        if (horizontal && vertical) {
+            const bool mainDiagonal =
+                (m_edges.testFlag(Qt::LeftEdge) && m_edges.testFlag(Qt::TopEdge))
+                || (m_edges.testFlag(Qt::RightEdge) && m_edges.testFlag(Qt::BottomEdge));
+            setCursor(mainDiagonal ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
+        } else if (horizontal) {
+            setCursor(Qt::SizeHorCursor);
+        } else if (vertical) {
+            setCursor(Qt::SizeVerCursor);
+        }
+    }
+
+    Qt::Edges m_edges;
+    bool m_resizing = false;
+    QPoint m_startGlobal;
+    QRect m_startGeometry;
+};
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -404,6 +506,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     setupUi();
+    setupResizeHandles();
     updateWindowChrome();
     if (!backgroundImage.isEmpty() && m_backgroundImage.isNull()) {
         showToast(QStringLiteral("无法加载已保存的背景图片，请重新选择或清除。"));
@@ -684,7 +787,62 @@ void MainWindow::updateWindowChrome()
     if (m_nativeEffectsApplied) {
         WindowEffects::setRoundedCorners(this, !maximized);
     }
+    layoutResizeHandles();
+    for (QWidget *handle : m_resizeHandles) {
+        if (handle) {
+            handle->setVisible(!maximized);
+        }
+    }
+    if (!maximized) {
+        raiseResizeHandles();
+    }
     update();
+}
+
+void MainWindow::setupResizeHandles()
+{
+    const Qt::Edges edges[8] = {
+        Qt::Edges(Qt::LeftEdge),
+        Qt::Edges(Qt::RightEdge),
+        Qt::Edges(Qt::TopEdge),
+        Qt::Edges(Qt::BottomEdge),
+        Qt::Edges(Qt::LeftEdge | Qt::TopEdge),
+        Qt::Edges(Qt::RightEdge | Qt::TopEdge),
+        Qt::Edges(Qt::LeftEdge | Qt::BottomEdge),
+        Qt::Edges(Qt::RightEdge | Qt::BottomEdge),
+    };
+    for (int i = 0; i < 8; ++i) {
+        m_resizeHandles[i] = new ResizeHandle(this, edges[i]);
+    }
+    layoutResizeHandles();
+}
+
+void MainWindow::layoutResizeHandles()
+{
+    if (!m_resizeHandles[0]) {
+        return;
+    }
+    const int edge = 7;
+    const int corner = 10;
+    const int w = width();
+    const int h = height();
+    m_resizeHandles[0]->setGeometry(0, corner, edge, qMax(0, h - 2 * corner));
+    m_resizeHandles[1]->setGeometry(w - edge, corner, edge, qMax(0, h - 2 * corner));
+    m_resizeHandles[2]->setGeometry(corner, 0, qMax(0, w - 2 * corner), edge);
+    m_resizeHandles[3]->setGeometry(corner, h - edge, qMax(0, w - 2 * corner), edge);
+    m_resizeHandles[4]->setGeometry(0, 0, corner, corner);
+    m_resizeHandles[5]->setGeometry(w - corner, 0, corner, corner);
+    m_resizeHandles[6]->setGeometry(0, h - corner, corner, corner);
+    m_resizeHandles[7]->setGeometry(w - corner, h - corner, corner, corner);
+}
+
+void MainWindow::raiseResizeHandles()
+{
+    for (QWidget *handle : m_resizeHandles) {
+        if (handle) {
+            handle->raise();
+        }
+    }
 }
 
 void MainWindow::showEvent(QShowEvent *event)
@@ -694,6 +852,7 @@ void MainWindow::showEvent(QShowEvent *event)
         m_nativeEffectsApplied = true;
         WindowEffects::apply(this, m_acrylicEnabled, !isMaximized() && !isFullScreen());
     }
+    raiseResizeHandles();
 }
 
 void MainWindow::changeEvent(QEvent *event)
@@ -707,6 +866,8 @@ void MainWindow::changeEvent(QEvent *event)
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
+    layoutResizeHandles();
+    raiseResizeHandles();
     positionToast();
 }
 
@@ -731,6 +892,7 @@ void MainWindow::openVersionDetails(int versionIndex)
     }
     if (m_drawer) {
         m_drawer->raise();
+        raiseResizeHandles();
         return;
     }
 
@@ -744,6 +906,7 @@ void MainWindow::openVersionDetails(int versionIndex)
     drawer->show();
     drawer->raise();
     drawer->open();
+    raiseResizeHandles();
 }
 
 void MainWindow::launchSelectedVersion()
@@ -1439,61 +1602,4 @@ void MainWindow::applyBackground(const QString &imagePath, int opacity)
         m_drawer->refreshBackground();
     }
     update();
-}
-
-bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
-{
-    Q_UNUSED(eventType)
-#ifdef Q_OS_WIN
-    if (!isMaximized() && !isFullScreen() && result) {
-        auto *nativeMessage = static_cast<MSG *>(message);
-        if (nativeMessage && nativeMessage->message == WM_NCHITTEST) {
-            const int globalX = GET_X_LPARAM(nativeMessage->lParam);
-            const int globalY = GET_Y_LPARAM(nativeMessage->lParam);
-            const QPoint local = mapFromGlobal(QPoint(globalX, globalY));
-            const int border = 8;
-            const bool left = local.x() >= 0 && local.x() < border;
-            const bool right = local.x() <= width() && local.x() > width() - border;
-            const bool top = local.y() >= 0 && local.y() < border;
-            const bool bottom = local.y() <= height() && local.y() > height() - border;
-
-            if (top && left) {
-                *result = HTTOPLEFT;
-                return true;
-            }
-            if (top && right) {
-                *result = HTTOPRIGHT;
-                return true;
-            }
-            if (bottom && left) {
-                *result = HTBOTTOMLEFT;
-                return true;
-            }
-            if (bottom && right) {
-                *result = HTBOTTOMRIGHT;
-                return true;
-            }
-            if (left) {
-                *result = HTLEFT;
-                return true;
-            }
-            if (right) {
-                *result = HTRIGHT;
-                return true;
-            }
-            if (top) {
-                *result = HTTOP;
-                return true;
-            }
-            if (bottom) {
-                *result = HTBOTTOM;
-                return true;
-            }
-        }
-    }
-#else
-    Q_UNUSED(message)
-    Q_UNUSED(result)
-#endif
-    return QWidget::nativeEvent(eventType, message, result);
 }
