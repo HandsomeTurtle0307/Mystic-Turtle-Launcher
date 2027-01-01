@@ -88,6 +88,14 @@ QColor blendColors(const QColor &from, const QColor &to, qreal amount)
                             from.alphaF() + (to.alphaF() - from.alphaF()) * t);
 }
 
+// Resource packs, shaders and datapacks have no loader concept; only mods and
+// modpacks should show loader chips.
+bool projectTypeUsesLoaders(const QString &projectType)
+{
+    return projectType == QStringLiteral("mod")
+        || projectType == QStringLiteral("modpack");
+}
+
 class ElidedLabel : public QLabel
 {
 public:
@@ -824,17 +832,19 @@ void requestProjectVersions(const QString &projectId,
                 auto *versionMeta = new QHBoxLayout();
                 versionMeta->setContentsMargins(0, 0, 0, 0);
                 versionMeta->setSpacing(5);
-                if (loaderNames.isEmpty()) {
-                    versionMeta->addWidget(makeChip(
-                        QStringLiteral("加载器未标注"), Theme::TextMuted.name(),
-                        QStringLiteral("rgba(255, 255, 255, 9)"),
-                        QStringLiteral("rgba(255, 255, 255, 14)"), versionButton));
-                } else {
-                    for (const QString &loaderName : loaderNames) {
+                if (projectTypeUsesLoaders(projectType)) {
+                    if (loaderNames.isEmpty()) {
                         versionMeta->addWidget(makeChip(
-                            loaderName, Theme::Accent.name(),
-                            QStringLiteral("rgba(110, 231, 183, 20)"),
-                            QStringLiteral("rgba(110, 231, 183, 55)"), versionButton));
+                            QStringLiteral("加载器未标注"), Theme::TextMuted.name(),
+                            QStringLiteral("rgba(255, 255, 255, 9)"),
+                            QStringLiteral("rgba(255, 255, 255, 14)"), versionButton));
+                    } else {
+                        for (const QString &loaderName : loaderNames) {
+                            versionMeta->addWidget(makeChip(
+                                loaderName, Theme::Accent.name(),
+                                QStringLiteral("rgba(110, 231, 183, 20)"),
+                                QStringLiteral("rgba(110, 231, 183, 55)"), versionButton));
+                        }
                     }
                 }
                 versionMeta->addWidget(makeChip(
@@ -1794,16 +1804,18 @@ void DownloadModsPage::handleSearchReply()
         auto *metaRow = new QHBoxLayout();
         metaRow->setContentsMargins(0, 1, 0, 0);
         metaRow->setSpacing(5);
-        if (loaderNames.isEmpty()) {
-            metaRow->addWidget(makeChip(QStringLiteral("加载器未标注"),
-                                        Theme::TextMuted.name(),
-                                        QStringLiteral("rgba(255, 255, 255, 9)"),
-                                        QStringLiteral("rgba(255, 255, 255, 14)"), row));
-        } else {
-            for (const QString &loaderName : loaderNames) {
-                metaRow->addWidget(makeChip(loaderName, Theme::Accent.name(),
-                                            QStringLiteral("rgba(110, 231, 183, 20)"),
-                                            QStringLiteral("rgba(110, 231, 183, 55)"), row));
+        if (projectTypeUsesLoaders(m_projectType)) {
+            if (loaderNames.isEmpty()) {
+                metaRow->addWidget(makeChip(QStringLiteral("加载器未标注"),
+                                            Theme::TextMuted.name(),
+                                            QStringLiteral("rgba(255, 255, 255, 9)"),
+                                            QStringLiteral("rgba(255, 255, 255, 14)"), row));
+            } else {
+                for (const QString &loaderName : loaderNames) {
+                    metaRow->addWidget(makeChip(loaderName, Theme::Accent.name(),
+                                                QStringLiteral("rgba(110, 231, 183, 20)"),
+                                                QStringLiteral("rgba(110, 231, 183, 55)"), row));
+                }
             }
         }
         const QString neutralFg = Theme::TextSecondary.name();
@@ -1949,7 +1961,7 @@ void DownloadModsPage::showProjectDetails(const QJsonObject &project)
                                 QStringLiteral("rgba(137, 168, 255, 20)"),
                                 QStringLiteral("rgba(137, 168, 255, 55)"),
                                 summary, 11));
-    if (m_projectType == QStringLiteral("mod")) {
+    if (projectTypeUsesLoaders(m_projectType)) {
         if (loaders.isEmpty()) {
             metaRow->addWidget(makeChip(QStringLiteral("加载器未标注"),
                                         Theme::TextMuted.name(),
