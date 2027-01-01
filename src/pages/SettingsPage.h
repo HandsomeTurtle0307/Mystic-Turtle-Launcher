@@ -12,7 +12,7 @@
 #include <QString>
 #include <QWidget>
 
-class QComboBox;
+class ModernComboBox;
 class QLineEdit;
 class GlobalSettingsWidget;
 
@@ -40,7 +40,7 @@ private:
 
     QLineEdit *m_gameDirEdit = nullptr;
     QLineEdit *m_backgroundPathEdit = nullptr;
-    QComboBox *m_downloadSource = nullptr;
+    ModernComboBox *m_downloadSource = nullptr;
     GlobalSettingsWidget *m_globalSettings = nullptr;
     int m_backgroundOpacity = 35;
 };

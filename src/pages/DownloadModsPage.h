@@ -18,7 +18,7 @@
 #include <QVector>
 
 class QLabel;
-class QComboBox;
+class ModernComboBox;
 class QJsonObject;
 class QLineEdit;
 class LoadingIndicator;
@@ -65,8 +65,8 @@ private:
                              const QByteArray &sha1, const QString &displayName);
 
     QLineEdit *m_nameEdit = nullptr;
-    QComboBox *m_gameVersionCombo = nullptr;
-    QComboBox *m_loaderCombo = nullptr;
+    ModernComboBox *m_gameVersionCombo = nullptr;
+    ModernComboBox *m_loaderCombo = nullptr;
     QLabel *m_searchStatus = nullptr;
     QLabel *m_versionLoadingLabel = nullptr;
     LoadingIndicator *m_versionLoadingIndicator = nullptr;

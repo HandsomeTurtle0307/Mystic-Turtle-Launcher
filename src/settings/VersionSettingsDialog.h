@@ -17,7 +17,7 @@
 
 class AccentButton;
 class QCheckBox;
-class QComboBox;
+class ModernComboBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -66,7 +66,7 @@ private:
     QLabel *m_memoryHint = nullptr;
 
     QCheckBox *m_jvmOverride = nullptr;
-    QComboBox *m_jvmPreset = nullptr;
+    ModernComboBox *m_jvmPreset = nullptr;
     QPlainTextEdit *m_jvmArguments = nullptr;
 
     QCheckBox *m_javaOverride = nullptr;
@@ -75,7 +75,7 @@ private:
     QLabel *m_javaHint = nullptr;
 
     QCheckBox *m_windowOverride = nullptr;
-    QComboBox *m_windowSize = nullptr;
+    ModernComboBox *m_windowSize = nullptr;
 
     QCheckBox *m_gameArgsOverride = nullptr;
     QLineEdit *m_gameArgs = nullptr;

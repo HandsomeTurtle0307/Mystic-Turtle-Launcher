@@ -18,7 +18,6 @@
 #include "platform/WindowEffects.h"
 
 #include <QCheckBox>
-#include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
@@ -77,20 +76,18 @@ VersionSettingsDialog::VersionSettingsDialog(const VersionSettings &settings,
         "QLabel { background: transparent; }"
         "QCheckBox { color: #DCE6EC; spacing: 8px; }"
         "QCheckBox::indicator { width: 17px; height: 17px; }"
-        "QComboBox, QLineEdit, QPlainTextEdit, QSpinBox {"
+        "QLineEdit, QPlainTextEdit, QSpinBox {"
         "  background: rgba(255,255,255,9);"
         "  border: 1px solid rgba(255,255,255,24);"
         "  border-radius: 9px;"
         "  color: #EAF1F7;"
         "  padding: 7px 10px;"
         "}"
-        "QComboBox:disabled, QLineEdit:disabled,"
-        "QPlainTextEdit:disabled, QSpinBox:disabled {"
+        "QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled {"
         "  color: rgba(220,230,236,90);"
         "  background: rgba(255,255,255,4);"
         "  border-color: rgba(255,255,255,12);"
         "}"
-        "QComboBox::drop-down { border: none; width: 25px; }"
         "QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {"
         "  width: 0px; height: 0px; border: none; background: transparent;"
         "}"
@@ -268,7 +265,7 @@ QWidget *VersionSettingsDialog::buildContent()
 
     connect(m_jvmOverride, &QCheckBox::toggled, this,
             [this]() { updateJvmControls(); });
-    connect(m_jvmPreset, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(m_jvmPreset, QOverload<int>::of(&ModernComboBox::currentIndexChanged),
             this, [this](int) {
         if (m_jvmOverride->isChecked()) {
             applyJvmPreset(m_jvmPreset->currentData().toString());

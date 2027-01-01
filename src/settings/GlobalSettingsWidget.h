@@ -14,10 +14,9 @@
 #include <QWidget>
 
 class QCheckBox;
-class QComboBox;
+class ModernComboBox;
 class QLabel;
 class QLineEdit;
-class QComboBox;
 class QProgressBar;
 class QRadioButton;
 class QSlider;
@@ -64,13 +63,13 @@ private:
 
     QLineEdit *m_windowTitle = nullptr;
     QLineEdit *m_customInfo = nullptr;
-    QComboBox *m_visibility = nullptr;
-    QComboBox *m_priority = nullptr;
-    QComboBox *m_windowSize = nullptr;
-    QComboBox *m_crashBehavior = nullptr;
-    QComboBox *m_versionIsolation = nullptr;
+    ModernComboBox *m_visibility = nullptr;
+    ModernComboBox *m_priority = nullptr;
+    ModernComboBox *m_windowSize = nullptr;
+    ModernComboBox *m_crashBehavior = nullptr;
+    ModernComboBox *m_versionIsolation = nullptr;
 
-    QComboBox *m_proxyType = nullptr;
+    ModernComboBox *m_proxyType = nullptr;
     QLineEdit *m_proxyHost = nullptr;
     QSpinBox *m_proxyPort = nullptr;
     QSpinBox *m_downloadConcurrency = nullptr;
@@ -80,7 +79,7 @@ private:
     QRadioButton *m_homepageNews = nullptr;
     QRadioButton *m_homepageStatus = nullptr;
     QCheckBox *m_blankHomepageAnimation = nullptr;
-    QComboBox *m_blankHomepageStyle = nullptr;
+    ModernComboBox *m_blankHomepageStyle = nullptr;
 
     QRadioButton *m_autoMemory = nullptr;
     QRadioButton *m_customMemory = nullptr;
@@ -97,11 +96,11 @@ private:
     QLineEdit *m_customSkinPath = nullptr;
 
     QTextEdit *m_jvmArgs = nullptr;
-    QComboBox *m_jvmPreset = nullptr;
+    ModernComboBox *m_jvmPreset = nullptr;
     QLineEdit *m_gameArgs = nullptr;
     QLineEdit *m_preLaunchCommand = nullptr;
-    QComboBox *m_javaList = nullptr;
-    QComboBox *m_memoryManagement = nullptr;
+    ModernComboBox *m_javaList = nullptr;
+    ModernComboBox *m_memoryManagement = nullptr;
     QCheckBox *m_autoDownloadJava = nullptr;
     QCheckBox *m_disableLaunchWrapper = nullptr;
     QCheckBox *m_disableLwjglUnsafeAgent = nullptr;

@@ -14,7 +14,7 @@
 #include <QString>
 
 class AccentButton;
-class QComboBox;
+class ModernComboBox;
 class QLabel;
 class QLineEdit;
 class QScrollArea;
@@ -46,7 +46,7 @@ private:
     QScrollArea *m_scroll = nullptr;
     QVBoxLayout *m_listLayout = nullptr;
     QLineEdit *m_usernameEdit = nullptr;
-    QComboBox *m_accountType = nullptr;
+    ModernComboBox *m_accountType = nullptr;
     QWidget *m_externalFields = nullptr;
     QLineEdit *m_serverUrlEdit = nullptr;
     QLineEdit *m_accessTokenEdit = nullptr;

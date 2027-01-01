@@ -19,7 +19,6 @@
 #include "ModernInputs.h"
 
 #include <QAbstractButton>
-#include <QComboBox>
 #include <QFormLayout>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
@@ -264,7 +263,7 @@ AccountDialog::AccountDialog(QWidget *parent)
     connect(m_submitButton, &QAbstractButton::clicked, this, &AccountDialog::submitForm);
     connect(m_cancelButton, &QAbstractButton::clicked, this, &AccountDialog::leaveFormEdit);
     connect(m_usernameEdit, &QLineEdit::returnPressed, this, &AccountDialog::submitForm);
-    connect(m_accountType, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(m_accountType, QOverload<int>::of(&ModernComboBox::currentIndexChanged),
             this, [this](int) { updateEditorVisibility(); });
     connect(m_usernameEdit, &QLineEdit::textChanged, this, [this]() {
         if (m_errorLabel && !m_errorLabel->text().isEmpty()) {

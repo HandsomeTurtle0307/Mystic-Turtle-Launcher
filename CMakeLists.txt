@@ -71,8 +71,6 @@ set(MYSTIC_TURTLE_SOURCES
 
     src/widgets/AccentButton.cpp
     src/widgets/AccentButton.h
-    src/widgets/AnimatedComboBox.cpp
-    src/widgets/AnimatedComboBox.h
     src/widgets/AnimatedStackedWidget.cpp
     src/widgets/AnimatedStackedWidget.h
     src/widgets/AnimePortraitWidget.cpp

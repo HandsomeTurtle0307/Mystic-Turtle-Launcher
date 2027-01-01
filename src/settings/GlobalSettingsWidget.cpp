@@ -24,7 +24,6 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QColor>
-#include <QComboBox>
 #include <QOverload>
 #include <QDir>
 #include <QDirIterator>
@@ -147,7 +146,7 @@ QWidget *settingRow(Icons::Type icon, const QString &title,
     return row;
 }
 
-QComboBox *makeCombo(QWidget *parent)
+ModernComboBox *makeCombo(QWidget *parent)
 {
     auto *combo = new ModernComboBox(parent);
     combo->setFixedHeight(38);
@@ -155,7 +154,7 @@ QComboBox *makeCombo(QWidget *parent)
     return combo;
 }
 
-void selectComboData(QComboBox *combo, const QString &value)
+void selectComboData(ModernComboBox *combo, const QString &value)
 {
     const int index = combo->findData(value);
     if (index >= 0) {
@@ -391,7 +390,7 @@ QWidget *GlobalSettingsWidget::buildNetworkCard(QWidget *parent)
         m_settings.applyNetworkProxy();
         scheduleSave();
     };
-    connect(m_proxyType, &QComboBox::currentIndexChanged, this,
+    connect(m_proxyType, &ModernComboBox::currentIndexChanged, this,
             [updateProxy](int) { updateProxy(); });
     connect(m_proxyHost, &QLineEdit::textChanged, this,
             [updateProxy](const QString &) { updateProxy(); });
@@ -518,7 +517,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
     m_blankHomepageStyle->setMinimumWidth(170);
     styleRow->addWidget(m_blankHomepageStyle, 1);
     connect(m_blankHomepageStyle,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            QOverload<int>::of(&ModernComboBox::currentIndexChanged), this,
             [this](int) {
         m_settings.homepage.blankAnimationStyle =
             m_blankHomepageStyle->currentData().toString();
@@ -593,7 +592,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
     };
     updateLive2dControls();
     connect(m_blankHomepageStyle,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            QOverload<int>::of(&ModernComboBox::currentIndexChanged), this,
             [updateLive2dControls](int) { updateLive2dControls(); });
 
     connect(m_homepageGroup, &QButtonGroup::idToggled, this,
@@ -664,7 +663,7 @@ QWidget *GlobalSettingsWidget::buildLaunchCard(QWidget *parent)
                                 QStringLiteral("isolate_loaders"));
     m_versionIsolation->addItem(QStringLiteral("不隔离"), QStringLiteral("none"));
     selectComboData(m_versionIsolation, m_settings.versionIsolation);
-    connect(m_versionIsolation, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_versionIsolation, &ModernComboBox::currentIndexChanged, this, [this](int) {
         const QString requested = m_versionIsolation->currentData().toString();
         const QString previous = m_settings.versionIsolation;
         if (requested == previous) {
@@ -797,7 +796,7 @@ QWidget *GlobalSettingsWidget::buildLaunchCard(QWidget *parent)
     m_visibility->addItem(QStringLiteral("最小化"), QStringLiteral("minimize"));
     m_visibility->addItem(QStringLiteral("隐藏"), QStringLiteral("hide"));
     selectComboData(m_visibility, m_settings.launch.launcherVisibility);
-    connect(m_visibility, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_visibility, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.launch.launcherVisibility = m_visibility->currentData().toString();
         scheduleSave();
     });
@@ -813,7 +812,7 @@ QWidget *GlobalSettingsWidget::buildLaunchCard(QWidget *parent)
     m_priority->addItem(QStringLiteral("低于普通"), QStringLiteral("below_normal"));
     m_priority->addItem(QStringLiteral("低（后台运行）"), QStringLiteral("low"));
     selectComboData(m_priority, m_settings.launch.processPriority);
-    connect(m_priority, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_priority, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.launch.processPriority = m_priority->currentData().toString();
         scheduleSave();
     });
@@ -830,7 +829,7 @@ QWidget *GlobalSettingsWidget::buildLaunchCard(QWidget *parent)
     m_windowSize->addItem(QStringLiteral("窗口（1280 × 720）"), QStringLiteral("windowed"));
     m_windowSize->addItem(QStringLiteral("无边框窗口化"), QStringLiteral("borderless"));
     selectComboData(m_windowSize, m_settings.launch.windowSize);
-    connect(m_windowSize, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_windowSize, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.launch.windowSize = m_windowSize->currentData().toString();
         scheduleSave();
     });
@@ -845,7 +844,7 @@ QWidget *GlobalSettingsWidget::buildLaunchCard(QWidget *parent)
     m_crashBehavior->addItem(QStringLiteral("静默处理"), QStringLiteral("silent"));
     m_crashBehavior->addItem(QStringLiteral("保持启动器打开"), QStringLiteral("keep_open"));
     selectComboData(m_crashBehavior, m_settings.launch.crashBehavior);
-    connect(m_crashBehavior, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_crashBehavior, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.launch.crashBehavior = m_crashBehavior->currentData().toString();
         scheduleSave();
     });
@@ -1120,7 +1119,7 @@ QWidget *GlobalSettingsWidget::buildAdvancedCard(QWidget *parent)
     m_jvmPreset->addItem(QStringLiteral("低内存优化"), QStringLiteral("low-memory"));
     m_jvmPreset->addItem(QStringLiteral("ZGC"), QStringLiteral("zgc"));
     selectComboData(m_jvmPreset, m_settings.advanced.jvmPreset);
-    connect(m_jvmPreset, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_jvmPreset, &ModernComboBox::currentIndexChanged, this, [this](int) {
         const QString preset = m_jvmPreset->currentData().toString();
         m_settings.advanced.jvmPreset = preset;
         const QString presetArgs = jvmPresetArguments(preset);
@@ -1155,7 +1154,7 @@ QWidget *GlobalSettingsWidget::buildAdvancedCard(QWidget *parent)
     m_jvmArgs->setStyleSheet(QStringLiteral(
         "QTextEdit { background: rgba(255,255,255,6); border: 1px solid %1;"
         "border-radius: 8px; padding: 7px; color: %2; }")
-        .arg(Theme::Border.name(), Theme::TextPrimary.name()));
+        .arg(Theme::borderCss(), Theme::TextPrimary.name()));
     connect(m_jvmArgs, &QTextEdit::textChanged, this, [this]() {
         if (m_updatingJvmArgs) {
             return;
@@ -1206,7 +1205,7 @@ QWidget *GlobalSettingsWidget::buildAdvancedCard(QWidget *parent)
     javaLayout->setSpacing(7);
     m_javaList = makeCombo(javaControl);
     m_javaList->setMinimumWidth(300);
-    connect(m_javaList, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_javaList, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.advanced.javaPath = m_javaList->currentData().toString();
         scheduleSave();
     });
@@ -1243,7 +1242,7 @@ QWidget *GlobalSettingsWidget::buildAdvancedCard(QWidget *parent)
     m_memoryManagement->addItem(QStringLiteral("ZGC"), QStringLiteral("zgc"));
     m_memoryManagement->addItem(QStringLiteral("Shenandoah"), QStringLiteral("shenandoah"));
     selectComboData(m_memoryManagement, m_settings.advanced.memoryManagement);
-    connect(m_memoryManagement, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_memoryManagement, &ModernComboBox::currentIndexChanged, this, [this](int) {
         m_settings.advanced.memoryManagement =
             m_memoryManagement->currentData().toString();
         scheduleSave();

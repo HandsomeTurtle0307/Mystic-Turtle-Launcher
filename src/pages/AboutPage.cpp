@@ -62,7 +62,7 @@ QToolButton *creditLink(const QString &name,
         "background: rgba(255, 255, 255, 2); }"
         "QToolButton:hover { background: rgba(%3, %4, %5, 24);"
         "border-color: rgba(%3, %4, %5, 80); }")
-        .arg(Theme::TextPrimary.name(), Theme::Border.name())
+        .arg(Theme::TextPrimary.name(), Theme::borderCss())
         .arg(accent.red())
         .arg(accent.green())
         .arg(accent.blue()));

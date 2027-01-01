@@ -43,6 +43,12 @@ inline QColor Amber(QStringLiteral("#FFC66D"));
 inline QColor Danger(QStringLiteral("#FF6B78"));
 inline QColor Border(255, 255, 255, 22);
 
+// QColor::name() 会丢失 alpha（变成纯白 #ffffff），样式表里请用这个字符串。
+inline QString borderCss()
+{
+    return QStringLiteral("rgba(255, 255, 255, 22)");
+}
+
 QFont font(int pixelSize, QFont::Weight weight = QFont::Normal, bool display = false);
 
 QLabel *label(const QString &text,

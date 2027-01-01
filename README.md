@@ -194,7 +194,7 @@ MysticTurtle 是一个基于 **Qt 6 / C++17 / CMake** 的 Minecraft 启动器。
 ### 界面与现代控件
 
 - 界面采用扁平化深色风格，卡片、导航栏和按钮使用自绘背景与细边框，已移除旧的“液态玻璃”和“按钮光标光效”开关。
-- 文本框和下拉框使用自绘的 `ModernLineEdit` / `ModernComboBox`，支持圆角、聚焦动画、悬停反馈和下拉淡入/展开动画。
+- 文本框和下拉框使用自绘的 `ModernLineEdit` / `ModernComboBox`，支持圆角、聚焦动画、悬停反馈和下拉淡入动画；下拉弹层完全自绘（圆角卡片、柔和阴影、选中高亮与勾选标记、细滚动条、键盘导航），不再使用 `QComboBox` 的原生弹窗边框和滚动箭头。
 - Forge、NeoForge、Fabric、Fabric API 和 Mod 安装版本等长列表选择，使用带搜索、自绘列表和键盘操作的 `ModernSelectionDialog`，不再使用 Qt 原生 `QInputDialog`。
 - 数字输入框、复选框和开关也统一了配色与圆角。
 - 版本独立设置、版本选择弹窗、免责声明、Mod 详情和账户等子窗口会读取当前背景图，只显示背景与半透明卡片，不会透出主窗口页面内容。

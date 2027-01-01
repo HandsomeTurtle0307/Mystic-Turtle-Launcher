@@ -20,7 +20,6 @@
 #include "ModernInputs.h"
 #include "network/MojangMirror.h"
 
-#include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -357,7 +356,7 @@ SettingsPage::SettingsPage(QWidget *parent)
     if (savedSourceIndex >= 0) {
         m_downloadSource->setCurrentIndex(savedSourceIndex);
     }
-    connect(m_downloadSource, &QComboBox::currentIndexChanged, this, [this](int) {
+    connect(m_downloadSource, &ModernComboBox::currentIndexChanged, this, [this](int) {
         const QString source = m_downloadSource->currentData().toString();
         MojangMirror::setDownloadSource(
             source == QStringLiteral("official")
