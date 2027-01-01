@@ -40,7 +40,7 @@ FetchResult fetch(const QUrl &url, int timeoutMs,
     QNetworkAccessManager manager;
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("MysticTurtle/3.0"));
+                      QStringLiteral("MysticTurtle/" MYSTIC_TURTLE_VERSION));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);

@@ -208,27 +208,6 @@
   }
 
   /* ---------- Shared pieces ---------- */
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-2);
-    font-family: var(--mono);
-    font-size: 11.5px;
-    letter-spacing: 0.04em;
-  }
-  .eyebrow i {
-    display: block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--mint);
-    box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.14);
-  }
 
   .btn {
     display: inline-flex;
@@ -288,7 +267,7 @@
   }
   .hero-copy { display: flex; flex-direction: column; align-items: flex-start; }
   .hero h1 {
-    margin: 18px 0 0;
+    margin: 0;
     font-size: clamp(42px, 5.2vw, 64px);
     font-weight: 750;
     line-height: 1.02;
@@ -318,7 +297,7 @@
     border-radius: 8px;
     background: var(--surface-2);
     color: var(--text-2);
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .hero-points {
     display: grid;
@@ -492,37 +471,26 @@
     color: var(--text-3);
   }
   .feature h3 {
-    margin: 14px 0 0;
-    font-size: 16.5px;
+    margin: 16px 0 0;
+    font-size: 17px;
     font-weight: 650;
     letter-spacing: -0.01em;
   }
   .feature p {
-    margin: 7px 0 0;
+    margin: 8px 0 0;
     color: var(--text-2);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.65;
   }
-  .feature-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .feature-tags span {
-    padding: 3px 8px;
-    border: 1px solid var(--line-soft);
-    border-radius: 7px;
-    background: var(--surface-2);
-    color: var(--text-2);
-    font-family: var(--mono);
-    font-size: 11px;
-  }
-
   /* ---------- Page 3 · P2P ---------- */
-  .p2p-grid {
+  .steps {
     display: grid;
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    gap: 20px;
-    align-items: start;
-    margin-top: 26px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
   }
-  .steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .step {
     display: flex;
     gap: 14px;
@@ -548,107 +516,6 @@
   .step h3 { margin: 3px 0 0; font-size: 15px; font-weight: 650; }
   .step p { margin: 4px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.6; }
 
-  .peer-card {
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-  .peer-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--line-soft);
-    background: var(--surface-2);
-  }
-  .peer-head strong { font-size: 14px; font-weight: 650; }
-  .peer-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px;
-    border: 1px solid var(--mint-line);
-    border-radius: 7px;
-    background: var(--mint-bg);
-    color: var(--mint-soft);
-    font-family: var(--mono);
-    font-size: 11px;
-  }
-  .peer-live i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
-  .peer-list { display: grid; }
-  .peer {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .peer:last-child { border-bottom: none; }
-  .peer-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-  .peer-dot.local { background: #7d8d84; }
-  .peer-dot.direct { background: var(--mint); }
-  .peer-dot.relay { background: var(--blue); }
-  .peer-main { flex: 1; min-width: 0; }
-  .peer-title { display: flex; align-items: center; gap: 8px; }
-  .peer-title strong { font-size: 13.5px; font-weight: 600; }
-  .role {
-    padding: 2px 7px;
-    border: 1px solid var(--line-soft);
-    border-radius: 6px;
-    color: var(--text-2);
-    font-family: var(--mono);
-    font-size: 10.5px;
-  }
-  .role.direct { border-color: var(--mint-line); background: var(--mint-bg); color: var(--mint-soft); }
-  .role.relay { border-color: var(--blue-line); background: var(--blue-bg); color: var(--blue); }
-  .peer-sub {
-    margin-top: 5px;
-    color: var(--text-3);
-    font-family: var(--mono);
-    font-size: 11.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .peer-traffic {
-    flex: none;
-    text-align: right;
-    color: var(--text-2);
-    font-family: var(--mono);
-    font-size: 11px;
-    line-height: 1.55;
-    white-space: nowrap;
-  }
-  .peer-foot {
-    padding: 11px 16px;
-    border-top: 1px solid var(--line-soft);
-    background: var(--surface-2);
-    color: var(--text-3);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-
-  .p2p-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
-  .p2p-tags span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
-    border: 1px solid var(--line-soft);
-    border-radius: 9px;
-    background: var(--surface);
-    color: var(--text-2);
-    font-size: 12.5px;
-  }
-  .p2p-tags span::before {
-    content: "";
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--mint);
-  }
 
   .callout {
     display: flex;
@@ -675,7 +542,6 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .callout strong { color: var(--text); font-weight: 600; }
 
   /* ---------- Page 4 · Download ---------- */
   .download-grid {
@@ -732,28 +598,6 @@
   }
   .quick-steps strong { color: var(--text); font-weight: 600; }
   .dl-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-  .dl-note {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    max-width: 460px;
-    margin: 14px 0 0;
-    color: var(--text-3);
-    font-size: 12.5px;
-    line-height: 1.6;
-  }
-  .dl-note svg {
-    flex: none;
-    width: 15px;
-    height: 15px;
-    margin-top: 2px;
-    color: var(--text-3);
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
 
   .dl-card {
     overflow: hidden;
@@ -783,12 +627,12 @@
     display: flex;
     justify-content: space-between;
     gap: 16px;
-    padding: 11px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--line-soft);
-    font-size: 13px;
+    font-size: 14px;
   }
   .fact:last-child { border-bottom: none; }
-  .fact dt { color: var(--text-3); }
+  .fact dt { color: var(--text-2); }
   .fact dd { margin: 0; color: var(--text); text-align: right; }
 
   .stats {
@@ -954,7 +798,6 @@
     .page-one { align-items: center; }
     .page-inner { margin: 0 auto; }
     .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .p2p-grid { grid-template-columns: 1fr; }
     .download-grid { grid-template-columns: 1fr; gap: 26px; }
     .dl-copy { align-items: flex-start; }
 
@@ -1007,18 +850,11 @@
     .feature-grid { grid-template-columns: 1fr; gap: 10px; margin-top: 16px; }
     .feature { padding: 16px; }
     .feature h3 { font-size: 16px; }
-    .feature p { font-size: 13px; }
 
-    .p2p-grid { margin-top: 20px; gap: 14px; }
+    .steps { margin-top: 20px; gap: 10px; }
     .step { padding: 13px 14px; gap: 12px; }
     .step h3 { font-size: 14.5px; }
     .step p { font-size: 12.5px; }
-    .peer { padding: 11px 14px; gap: 10px; }
-    .peer-sub { font-size: 11px; }
-    .peer-traffic { font-size: 10.5px; }
-    .peer-head, .peer-foot { padding-left: 14px; padding-right: 14px; }
-    .p2p-tags { gap: 6px; margin-top: 14px; }
-    .p2p-tags span { padding: 5px 9px; font-size: 12px; }
     .callout { font-size: 12px; padding: 11px 13px; }
 
     .dl-copy h2 { font-size: 34px; }
@@ -1027,7 +863,7 @@
     .dl-actions .btn { width: 100%; min-height: 46px; }
     .dl-card-head { padding: 16px; }
     .facts { padding: 4px 16px; }
-    .fact { font-size: 12.5px; padding: 10px 0; }
+    .fact { font-size: 13.5px; padding: 11px 0; }
     .stats { padding: 4px 16px 14px; gap: 8px; }
     .stat { padding: 10px; }
     .stat-value { font-size: 18px; }
@@ -1077,8 +913,7 @@
     <div class="page-inner">
       <div class="hero">
         <div class="hero-copy">
-          <span class="eyebrow reveal"><i></i>Qt 6 · C++17 · 开源免费</span>
-          <h1 class="reveal" style="--delay: 60ms">
+          <h1 class="reveal">
             MysticTurtle
             <span class="line-2">Launcher</span>
           </h1>
@@ -1129,7 +964,7 @@
             <div class="preview-bar">
               <span class="preview-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="preview-title">MysticTurtle Launcher</span>
-              <span class="preview-tag">v3.0.0</span>
+              <span class="preview-tag">v4.0</span>
             </div>
             <img src="assets/website/home-preview.webp"
                  alt="MysticTurtle 启动器主页：当前版本卡片、启动游戏按钮与 Live2D 看板娘"
@@ -1180,7 +1015,6 @@
           </div>
           <h3>版本隔离</h3>
           <p>每个版本使用独立的 mods、配置和存档目录；关闭隔离时可以选择把存档和 Mod 迁回根目录。</p>
-          <div class="feature-tags"><span>独立 mods</span><span>配置分离</span><span>可迁移</span></div>
         </article>
 
         <article class="feature">
@@ -1190,7 +1024,6 @@
           </div>
           <h3>自动修复依赖</h3>
           <p>启动前检查客户端、依赖库与资源对象，缺失或校验失败的文件自动补全，并说明无法修复的原因。</p>
-          <div class="feature-tags"><span>启动前检查</span><span>SHA1 校验</span><span>自动补全</span></div>
         </article>
 
         <article class="feature">
@@ -1200,7 +1033,6 @@
           </div>
           <h3>加载器安装</h3>
           <p>支持 Fabric、Forge、NeoForge、OptiFine 与 Fabric API；安装页可刷新版本列表，也能自定义显示名称。</p>
-          <div class="feature-tags"><span>Fabric</span><span>Forge</span><span>NeoForge</span><span>OptiFine</span></div>
         </article>
 
         <article class="feature">
@@ -1210,7 +1042,6 @@
           </div>
           <h3>整合包安装</h3>
           <p>解析 Modrinth 整合包（.mrpack），自动安装对应的游戏版本、加载器并处理 overrides 文件，过程可随时取消。</p>
-          <div class="feature-tags"><span>.mrpack</span><span>overrides</span><span>可取消</span></div>
         </article>
       </div>
 
@@ -1222,7 +1053,6 @@
           </div>
           <h3>Modrinth 下载</h3>
           <p>搜索并安装 Modrinth 上的模组、整合包、资源包、光影包与数据包，详情页按版本列表直接下载。</p>
-          <div class="feature-tags"><span>模组</span><span>整合包</span><span>资源包</span><span>光影</span><span>数据包</span></div>
         </article>
 
         <article class="feature">
@@ -1232,7 +1062,6 @@
           </div>
           <h3>模组管理</h3>
           <p>在版本详情中查看已安装的 Mod 列表，按需启用或停用；隔离版本中的 Mod 独立管理，互不干扰。</p>
-          <div class="feature-tags"><span>启用 / 停用</span><span>按版本隔离</span></div>
         </article>
 
         <article class="feature">
@@ -1242,7 +1071,6 @@
           </div>
           <h3>Java 运行时</h3>
           <p>缺少合适的 Java 时自动下载 Adoptium JDK；优先使用清华 TUNA 镜像，失败后自动回退官方源。</p>
-          <div class="feature-tags"><span>Adoptium JDK</span><span>清华 TUNA</span><span>自动回退</span></div>
         </article>
 
         <article class="feature">
@@ -1252,7 +1080,6 @@
           </div>
           <h3>多源并发</h3>
           <p>Minecraft 版本清单、Modrinth 搜索与项目信息同时请求官方源和国内镜像，先返回的有效结果优先。</p>
-          <div class="feature-tags"><span>官方源</span><span>国内镜像</span><span>失败回退</span></div>
         </article>
       </div>
 
@@ -1264,7 +1091,6 @@
           </div>
           <h3>账户管理</h3>
           <p>支持多个本地离线账户，可添加、改名和切换；账户数据互不影响，也支持外置认证服务。</p>
-          <div class="feature-tags"><span>多离线账户</span><span>改名 / 切换</span><span>外置认证</span></div>
         </article>
 
         <article class="feature">
@@ -1274,7 +1100,6 @@
           </div>
           <h3>界面与动效</h3>
           <p>扁平化纯色卡片界面，自绘输入框、下拉弹层与页面切换动效，层次清晰、操作反馈直接。</p>
-          <div class="feature-tags"><span>纯色卡片</span><span>自绘控件</span><span>过渡动效</span></div>
         </article>
 
         <article class="feature">
@@ -1284,7 +1109,6 @@
           </div>
           <h3>Live2D 看板娘</h3>
           <p>空白主页可以切换多张全身立绘，支持呼吸、风动与眼神跟随，界面更有生气。</p>
-          <div class="feature-tags"><span>多套立绘</span><span>呼吸 / 风动</span><span>眼神跟随</span></div>
         </article>
 
         <article class="feature">
@@ -1294,7 +1118,6 @@
           </div>
           <h3>完善的设置项</h3>
           <p>Java、内存、JVM 参数、下载源、代理与窗口参数集中在设置页，每个版本还能单独覆盖内存和 JVM。</p>
-          <div class="feature-tags"><span>内存 / JVM</span><span>下载源 / 代理</span><span>版本独立设置</span></div>
         </article>
       </div>
     </div>
@@ -1309,8 +1132,7 @@
         <p>不需要公网 IP，也不用端口转发。启动器内置 EasyTier，双方进入同一虚拟房间，用虚拟 IP 和游戏端口就能在 Minecraft 里直接连接。</p>
       </div>
 
-      <div class="p2p-grid">
-        <ol class="steps reveal" style="--delay: 60ms">
+      <ol class="steps reveal" style="--delay: 60ms">
           <li class="step">
             <span class="step-num">01</span>
             <div>
@@ -1341,52 +1163,9 @@
           </li>
         </ol>
 
-        <div class="peer-card reveal" style="--delay: 120ms">
-          <div class="peer-head">
-            <strong>节点状态</strong>
-            <span class="peer-live"><i></i>实时 · 每 2 秒刷新</span>
-          </div>
-          <div class="peer-list" role="list" aria-label="节点状态示例">
-            <div class="peer" role="listitem">
-              <span class="peer-dot local" aria-hidden="true"></span>
-              <div class="peer-main">
-                <div class="peer-title"><strong>本机</strong><span class="role">本机</span></div>
-                <div class="peer-sub">10.126.126.1 · 延迟 — · 丢包 —</div>
-              </div>
-              <div class="peer-traffic">↓ 0 B/s<br>↑ 0 B/s</div>
-            </div>
-            <div class="peer" role="listitem">
-              <span class="peer-dot direct" aria-hidden="true"></span>
-              <div class="peer-main">
-                <div class="peer-title"><strong>朋友的电脑</strong><span class="role direct">直连</span></div>
-                <div class="peer-sub">10.126.126.2 · 延迟 31 ms · 丢包 0%</div>
-              </div>
-              <div class="peer-traffic">↓ 12.4 KB/s<br>↑ 3.2 KB/s</div>
-            </div>
-            <div class="peer" role="listitem">
-              <span class="peer-dot relay" aria-hidden="true"></span>
-              <div class="peer-main">
-                <div class="peer-title"><strong>公共共享节点</strong><span class="role relay">中继</span></div>
-                <div class="peer-sub">延迟 48 ms · 丢包 0%</div>
-              </div>
-              <div class="peer-traffic">↓ 48 B/s<br>↑ 32 B/s</div>
-            </div>
-          </div>
-          <div class="peer-foot">示意效果：延迟与丢包取自 <code>easytier-cli peer</code>，流量按采样间隔实时计算；数据不可用时显示「—」。</div>
-        </div>
-      </div>
-
-      <div class="p2p-tags reveal" style="--delay: 160ms">
-        <span>EasyTier 组网</span>
-        <span>无需公网 IP</span>
-        <span>延迟与丢包监测</span>
-        <span>一键复制 IP:端口</span>
-        <span>日志可导出</span>
-      </div>
-
       <div class="callout reveal" style="--delay: 200ms">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 19h19L12 3Z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path></svg>
-        <div><strong>首次使用会从 GitHub 镜像自动下载 EasyTier。</strong>创建虚拟网卡需要管理员权限，并请允许 EasyTier 与 Java 通过 Windows 防火墙，否则可能出现已连接但游戏无法进入的情况。</div>
+        <div>首次使用会自动下载 EasyTier；创建虚拟网卡需要管理员权限。</div>
       </div>
     </div>
   </section>
@@ -1424,11 +1203,6 @@
               前往 GitHub
             </a>
           </div>
-
-          <p class="dl-note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16h.01"></path></svg>
-            <span>如果 Windows SmartScreen 提示未知发布者，选择「更多信息 → 仍要运行」即可；启动器不会修改系统中的其他文件。</span>
-          </p>
         </div>
 
         <aside class="dl-card reveal" style="--delay: 100ms" aria-label="项目信息">
@@ -1436,7 +1210,7 @@
             <img src="data:image/jpeg;base64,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" alt="" width="44" height="44">
             <div>
               <strong>MysticTurtle Launcher</strong>
-              <span>Minecraft Java 版启动器 · 3.0.0</span>
+              <span>Minecraft Java 版启动器 · 4.0</span>
             </div>
           </div>
 
@@ -1444,7 +1218,6 @@
             <div class="fact"><dt>运行平台</dt><dd>Windows 10 / 11 · 64 位</dd></div>
             <div class="fact"><dt>技术栈</dt><dd>Qt 6 · C++17 · CMake</dd></div>
             <div class="fact"><dt>开源协议</dt><dd>GPL-3.0</dd></div>
-            <div class="fact"><dt>数据存储</dt><dd>配置与账户保存在本机</dd></div>
           </dl>
 
           <div class="stats" aria-label="GitHub 仓库指标">

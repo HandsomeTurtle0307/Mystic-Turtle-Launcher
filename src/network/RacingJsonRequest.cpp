@@ -21,7 +21,7 @@ constexpr int kTransferTimeoutMs = 12000;
 
 QString defaultUserAgent()
 {
-    return QStringLiteral("MysticTurtle/3.0.0 (mod downloader)");
+    return QStringLiteral("MysticTurtle/" MYSTIC_TURTLE_VERSION " (mod downloader)");
 }
 
 } // namespace

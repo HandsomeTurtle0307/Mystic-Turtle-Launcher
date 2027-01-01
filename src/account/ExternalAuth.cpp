@@ -54,7 +54,7 @@ HttpResult postJson(const QUrl &url, const QJsonObject &body,
     request.setHeader(QNetworkRequest::ContentTypeHeader,
                       QStringLiteral("application/json"));
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("MysticTurtle/3.0"));
+                      QStringLiteral("MysticTurtle/" MYSTIC_TURTLE_VERSION));
     request.setRawHeader("Accept", "application/json");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);

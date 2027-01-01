@@ -159,7 +159,7 @@ AboutPage::AboutPage(QWidget *parent)
                                   QStringLiteral("HandsomeTurtle0307"), card));
     cardLayout->addSpacing(12);
     cardLayout->addWidget(infoRow(QStringLiteral("当前版本"),
-                                  QStringLiteral("v3.0"), card));
+                                  QStringLiteral("v4.0"), card));
     cardLayout->addSpacing(12);
     cardLayout->addWidget(Theme::label(QStringLiteral("鸣谢"), 11, QFont::DemiBold,
                                        Theme::TextMuted, card));
