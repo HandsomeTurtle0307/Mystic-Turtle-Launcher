@@ -131,11 +131,11 @@ QWidget *settingRow(Icons::Type icon, const QString &title,
 
     auto *text = new QVBoxLayout();
     text->setContentsMargins(0, 1, 0, 0);
-    text->setSpacing(1);
-    text->addWidget(Theme::label(title, 12, QFont::DemiBold, Theme::TextPrimary, row));
+    text->setSpacing(2);
+    text->addWidget(Theme::label(title, 14, QFont::DemiBold, Theme::TextPrimary, row));
     if (!description.isEmpty()) {
-        auto *descriptionLabel = Theme::label(description, 10, QFont::Normal,
-                                              Theme::TextMuted, row);
+        auto *descriptionLabel = Theme::label(description, 12, QFont::Normal,
+                                              Theme::TextSecondary, row);
         descriptionLabel->setWordWrap(true);
         text->addWidget(descriptionLabel);
     }
@@ -164,7 +164,7 @@ void selectComboData(ModernComboBox *combo, const QString &value)
 
 QLabel *sectionHint(const QString &text, QWidget *parent)
 {
-    auto *label = Theme::label(text, 10, QFont::Normal, Theme::TextMuted, parent);
+    auto *label = Theme::label(text, 12, QFont::Normal, Theme::TextSecondary, parent);
     label->setWordWrap(true);
     return label;
 }
@@ -482,7 +482,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
     auto *styleRow = new QHBoxLayout();
     styleRow->setContentsMargins(0, 8, 0, 0);
     styleRow->setSpacing(9);
-    styleRow->addWidget(Theme::label(QStringLiteral("空白主页样式"), 10,
+    styleRow->addWidget(Theme::label(QStringLiteral("空白主页样式"), 12,
                                      QFont::Normal, Theme::TextMuted, card));
     m_blankHomepageStyle = new ModernComboBox(card);
     m_blankHomepageStyle->addItem(QStringLiteral("几何乌龟"),
@@ -541,7 +541,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(2);
         auto *valueLabel = Theme::label(
-            QStringLiteral("%1%2").arg(initialValue).arg(unit), 10,
+            QStringLiteral("%1%2").arg(initialValue).arg(unit), 12,
             QFont::DemiBold, Theme::Accent, control);
         valueLabel->setAlignment(Qt::AlignRight);
         auto *slider = new QSlider(Qt::Horizontal, control);
@@ -636,7 +636,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
         "QLabel { background: rgba(255, 255, 255, 3);"
         "border: 1px solid rgba(255, 255, 255, 14);"
         "border-radius: 8px; padding: 8px 10px;"
-        "color: %1; font-size: 9px; }"
+        "color: %1; font-size: 11px; }"
         "QLabel a { color: %2; text-decoration: none; }")
         .arg(Theme::TextMuted.name(), Theme::Accent.name()));
     layout->addSpacing(8);
@@ -895,7 +895,7 @@ QWidget *GlobalSettingsWidget::buildMemoryCard(QWidget *parent)
     auto *sliderLayout = new QVBoxLayout(sliderControl);
     sliderLayout->setContentsMargins(0, 0, 0, 0);
     sliderLayout->setSpacing(2);
-    m_memoryValue = Theme::label(QString(), 11, QFont::DemiBold,
+    m_memoryValue = Theme::label(QString(), 13, QFont::DemiBold,
                                  Theme::Accent, sliderControl);
     m_memoryValue->setAlignment(Qt::AlignRight);
     sliderLayout->addWidget(m_memoryValue);
@@ -937,14 +937,14 @@ QWidget *GlobalSettingsWidget::buildMemoryCard(QWidget *parent)
     auto *monitorLayout = new QVBoxLayout(monitor);
     monitorLayout->setContentsMargins(0, 0, 0, 0);
     monitorLayout->setSpacing(5);
-    m_usedMemoryLabel = Theme::label(QStringLiteral("已使用内存：—"), 10,
+    m_usedMemoryLabel = Theme::label(QStringLiteral("已使用内存：—"), 12,
                                      QFont::Normal, Theme::TextSecondary, monitor);
     monitorLayout->addWidget(m_usedMemoryLabel);
     m_usedMemoryBar = new QProgressBar(monitor);
     m_usedMemoryBar->setRange(0, 100);
     applyProgressStyle(m_usedMemoryBar, Theme::Blue);
     monitorLayout->addWidget(m_usedMemoryBar);
-    m_allocatedMemoryLabel = Theme::label(QStringLiteral("游戏分配：—"), 10,
+    m_allocatedMemoryLabel = Theme::label(QStringLiteral("游戏分配：—"), 12,
                                           QFont::Normal, Theme::TextSecondary, monitor);
     monitorLayout->addWidget(m_allocatedMemoryLabel);
     m_allocatedMemoryBar = new QProgressBar(monitor);

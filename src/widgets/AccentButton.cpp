@@ -163,7 +163,7 @@ void AccentButton::setSpotlightProgress(qreal progress)
 
 QFont AccentButton::paintFont() const
 {
-    return Theme::font(m_compact ? 12 : 13, QFont::DemiBold);
+    return Theme::font(m_compact ? 13 : 14, QFont::DemiBold);
 }
 
 QSize AccentButton::sizeHint() const

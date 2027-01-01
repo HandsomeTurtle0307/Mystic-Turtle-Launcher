@@ -203,8 +203,8 @@ HomePage::HomePage(QWidget *parent)
     launchLayout->setContentsMargins(24, 22, 24, 22);
     launchLayout->setSpacing(0);
 
-    auto *eyebrow = Theme::label(QStringLiteral("当前版本  /  CURRENT VERSION"),
-                                 9, QFont::Bold, Theme::Accent, launchCard);
+    auto *eyebrow = Theme::label(QStringLiteral("当前版本"), 11, QFont::Bold,
+                                 Theme::Accent, launchCard);
     QFont eyebrowFont = eyebrow->font();
     eyebrowFont.setLetterSpacing(QFont::AbsoluteSpacing, 1.3);
     eyebrow->setFont(eyebrowFont);
@@ -219,22 +219,22 @@ HomePage::HomePage(QWidget *parent)
     launchLayout->addSpacing(4);
 
     m_versionMetaLabel = Theme::label(QStringLiteral("请先选择一个本地游戏版本。"),
-                                      10, QFont::Normal,
-                                      Theme::TextMuted, launchCard);
+                                      12, QFont::Normal,
+                                      Theme::TextSecondary, launchCard);
     m_versionMetaLabel->setWordWrap(true);
     launchLayout->addWidget(m_versionMetaLabel);
     launchLayout->addSpacing(14);
     launchLayout->addWidget(Theme::divider(launchCard));
     launchLayout->addSpacing(12);
 
-    m_versionStatsLabel = Theme::label(QString(), 10, QFont::Normal,
+    m_versionStatsLabel = Theme::label(QString(), 12, QFont::Normal,
                                        Theme::TextSecondary, launchCard);
     m_versionStatsLabel->setWordWrap(true);
     launchLayout->addWidget(m_versionStatsLabel);
     launchLayout->addStretch(1);
 
     m_scanStatusLabel = Theme::label(QStringLiteral("正在扫描本地版本…"),
-                                     10, QFont::Normal, Theme::TextMuted, launchCard);
+                                     11, QFont::Normal, Theme::TextMuted, launchCard);
     m_scanStatusLabel->setWordWrap(true);
     launchLayout->addWidget(m_scanStatusLabel);
     launchLayout->addSpacing(10);

@@ -110,17 +110,17 @@ public:
         auto *titleRow = new QHBoxLayout();
         titleRow->setContentsMargins(0, 0, 0, 0);
         titleRow->setSpacing(8);
-        auto *titleLabel = Theme::label(displayTitle, 12, QFont::DemiBold,
+        auto *titleLabel = Theme::label(displayTitle, 14, QFont::DemiBold,
                                         Theme::TextPrimary, this);
         titleLabel->setWordWrap(true);
         titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
         titleRow->addWidget(titleLabel, 1);
-        auto *sourceLabel = Theme::label(source, 8, QFont::Bold, kAccent, this);
+        auto *sourceLabel = Theme::label(source, 10, QFont::Bold, kAccent, this);
         sourceLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
         titleRow->addWidget(sourceLabel, 0, Qt::AlignTop);
         layout->addLayout(titleRow);
 
-        auto *descriptionLabel = Theme::label(displayDescription, 9, QFont::Normal,
+        auto *descriptionLabel = Theme::label(displayDescription, 12, QFont::Normal,
                                               kTextMuted, this);
         descriptionLabel->setWordWrap(true);
         descriptionLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -160,16 +160,16 @@ HomeNewsWidget::HomeNewsWidget(QWidget *parent)
     header->addWidget(Theme::label(QStringLiteral("热搜"), 19, QFont::DemiBold,
                                    Theme::TextPrimary, this));
     header->addStretch();
-    m_countLabel = Theme::label(QStringLiteral("共 0 条"), 10, QFont::Normal,
+    m_countLabel = Theme::label(QStringLiteral("共 0 条"), 12, QFont::Normal,
                                 kTextMuted, this);
     header->addWidget(m_countLabel, 0, Qt::AlignVCenter);
-    m_sourceLabel = Theme::label(QString(), 9, QFont::Normal,
+    m_sourceLabel = Theme::label(QString(), 11, QFont::Normal,
                                   kTextMuted, this);
     header->addWidget(m_sourceLabel, 0, Qt::AlignVCenter);
     m_loadingIndicator = new LoadingIndicator(this, kAccent);
     m_loadingIndicator->setFixedSize(15, 15);
     m_loadingIndicator->hide();
-    m_statusLabel = Theme::label(QString(), 9, QFont::Normal,
+    m_statusLabel = Theme::label(QString(), 11, QFont::Normal,
                                  kTextMuted, this);
     header->addWidget(m_loadingIndicator, 0, Qt::AlignVCenter);
     header->addWidget(m_statusLabel, 0, Qt::AlignVCenter);
@@ -183,7 +183,7 @@ HomeNewsWidget::HomeNewsWidget(QWidget *parent)
     root->addLayout(header);
     root->addSpacing(8);
 
-    m_errorLabel = Theme::label(QString(), 9, QFont::Normal,
+    m_errorLabel = Theme::label(QString(), 11, QFont::Normal,
                                 Theme::Danger, this);
     m_errorLabel->setWordWrap(true);
     m_errorLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -225,7 +225,7 @@ HomeNewsWidget::HomeNewsWidget(QWidget *parent)
             updatePage();
         }
     });
-    m_pageLabel = Theme::label(QStringLiteral("1/1"), 10, QFont::DemiBold,
+    m_pageLabel = Theme::label(QStringLiteral("1/1"), 12, QFont::DemiBold,
                                kTextSecondary, this);
     m_pageLabel->setAlignment(Qt::AlignCenter);
     m_pageLabel->setMinimumWidth(38);

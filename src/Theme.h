@@ -33,7 +33,7 @@ inline QColor SurfaceRaised(QStringLiteral("#17212C"));
 inline QColor SurfaceSoft(QStringLiteral("#1B2530"));
 inline QColor TextPrimary(QStringLiteral("#F1F6F3"));
 inline QColor TextSecondary(QStringLiteral("#A4B1B9"));
-inline QColor TextMuted(QStringLiteral("#70808B"));
+inline QColor TextMuted(QStringLiteral("#8493A0"));
 inline QColor Accent(QStringLiteral("#6EE7B7"));
 inline QColor AccentStrong(QStringLiteral("#34D399"));
 inline QColor AccentDark(QStringLiteral("#07241B"));

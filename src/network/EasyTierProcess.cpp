@@ -27,7 +27,35 @@
 
 namespace {
 
-constexpr char kPublicPeer[] = "tcp://public.easytier.cn:11010";
+QStringList publicPeerUrls()
+{
+    // EasyTier 官方公共节点域名已多次变动/失效，这里使用多个社区公共共享节点
+    // 同时作为初始对端，任意一个可用即可完成发现与中转。
+    return {
+        QStringLiteral("tcp://et-hk.clickor.click:11010"),
+        QStringLiteral("tcp://225284.xyz:11010"),
+        QStringLiteral("tcp://us01.225284.xyz:11010"),
+        QStringLiteral("tcp://161.33.207.13:51010"),
+        QStringLiteral("tcp://183.230.36.171:11010"),
+        QStringLiteral("tcp://ros.scpsl.com.cn:11010"),
+    };
+}
+
+QString maskedArgumentList(const QStringList &arguments)
+{
+    QStringList printable;
+    printable.reserve(arguments.size());
+    for (int i = 0; i < arguments.size(); ++i) {
+        if (arguments.at(i) == QStringLiteral("--network-secret")
+            && i + 1 < arguments.size()) {
+            printable << arguments.at(i) << QStringLiteral("******");
+            ++i;
+            continue;
+        }
+        printable << arguments.at(i);
+    }
+    return printable.join(QLatin1Char(' '));
+}
 
 QString normalizedVirtualIp(const QString &value)
 {
@@ -190,8 +218,10 @@ void EasyTierProcess::startCreate(const QString &roomName,
     QStringList arguments;
     arguments << QStringLiteral("--network-name") << networkName
               << QStringLiteral("--network-secret") << password
-              << QStringLiteral("-i") << normalizedVirtualIp(virtualIp)
-              << QStringLiteral("-p") << QString::fromLatin1(kPublicPeer);
+              << QStringLiteral("-i") << normalizedVirtualIp(virtualIp);
+    for (const QString &peer : publicPeerUrls()) {
+        arguments << QStringLiteral("-p") << peer;
+    }
     startWithArguments(arguments);
 }
 
@@ -207,8 +237,10 @@ void EasyTierProcess::startJoin(const QString &networkName,
     QStringList arguments;
     arguments << QStringLiteral("--network-name") << encodedName
               << QStringLiteral("--network-secret") << password
-              << QStringLiteral("-d")
-              << QStringLiteral("-p") << QString::fromLatin1(kPublicPeer);
+              << QStringLiteral("-d");
+    for (const QString &peer : publicPeerUrls()) {
+        arguments << QStringLiteral("-p") << peer;
+    }
     startWithArguments(arguments);
 }
 
@@ -299,7 +331,7 @@ void EasyTierProcess::startWithArguments(const QStringList &arguments)
         m_process.setArguments(finalArguments);
         emit logLine(QStringLiteral("启动 EasyTier：%1 %2")
                          .arg(QFileInfo(m_binaryPath).fileName(),
-                              finalArguments.join(QLatin1Char(' '))));
+                              maskedArgumentList(finalArguments)));
         m_process.start();
     } catch (const std::exception &exception) {
         const QString message = QStringLiteral("启动 EasyTier 时出错：%1")
@@ -408,20 +440,70 @@ void EasyTierProcess::queryPeers()
         const QString output = QString::fromLocal8Bit(process->readAll());
         process->deleteLater();
 
-        QRegularExpression ipRegex(
-            QStringLiteral("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b"));
+        // easytier-cli peer prints a table whose columns start with ipv4,
+        // hostname and cost. Only rows with a virtual IP that are not the local
+        // node (cost == Local) and not a public relay count as real peers.
+        int ipv4Column = 0;
+        int hostnameColumn = 1;
+        int costColumn = 2;
+        bool headerSeen = false;
         QStringList peerIps;
-        QRegularExpressionMatchIterator matches =
-            ipRegex.globalMatch(output);
-        while (matches.hasNext()) {
-            const QString ip = matches.next().captured(0);
-            if (ip == QStringLiteral("0.0.0.0")
-                || ip == QStringLiteral("127.0.0.1")
-                || ip == m_localVirtualIp) {
+        const QRegularExpression ipRegex(
+            QStringLiteral("^(?:\\d{1,3}\\.){3}\\d{1,3}$"));
+        const QStringList lines = output.split(
+            QRegularExpression(QStringLiteral("[\r\n]+")), Qt::SkipEmptyParts);
+        for (const QString &line : lines) {
+            const QString trimmed = line.trimmed();
+            if (!trimmed.startsWith(QLatin1Char('|'))) {
                 continue;
             }
-            if (!peerIps.contains(ip)) {
-                peerIps.append(ip);
+            QStringList cells = trimmed.split(QLatin1Char('|'));
+            if (!cells.isEmpty() && cells.first().trimmed().isEmpty()) {
+                cells.removeFirst();
+            }
+            if (!cells.isEmpty() && cells.last().trimmed().isEmpty()) {
+                cells.removeLast();
+            }
+            for (QString &cell : cells) {
+                cell = cell.trimmed();
+            }
+            if (!headerSeen) {
+                const int ipv4Index = cells.indexOf(QStringLiteral("ipv4"));
+                if (ipv4Index >= 0) {
+                    headerSeen = true;
+                    ipv4Column = ipv4Index;
+                    const int hostnameIndex = cells.indexOf(QStringLiteral("hostname"));
+                    if (hostnameIndex >= 0) {
+                        hostnameColumn = hostnameIndex;
+                    }
+                    const int costIndex = cells.indexOf(QStringLiteral("cost"));
+                    if (costIndex >= 0) {
+                        costColumn = costIndex;
+                    }
+                }
+                continue;
+            }
+            if (cells.size() <= qMax(ipv4Column, qMax(hostnameColumn, costColumn))) {
+                continue;
+            }
+            const QString ipv4 = cells.at(ipv4Column);
+            const QString hostname = cells.at(hostnameColumn);
+            const QString cost = cells.at(costColumn);
+            if (ipv4.isEmpty() || !ipRegex.match(ipv4).hasMatch()) {
+                continue;
+            }
+            if (cost.compare(QStringLiteral("Local"), Qt::CaseInsensitive) == 0) {
+                continue;
+            }
+            if (hostname.contains(QStringLiteral("PublicServer"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            if (ipv4 == QStringLiteral("0.0.0.0")
+                || ipv4.startsWith(QStringLiteral("127."))) {
+                continue;
+            }
+            if (!peerIps.contains(ipv4)) {
+                peerIps.append(ipv4);
             }
         }
 

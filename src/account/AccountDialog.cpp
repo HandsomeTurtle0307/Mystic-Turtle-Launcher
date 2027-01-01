@@ -395,7 +395,7 @@ void AccountDialog::rebuildList()
             subtitle += QStringLiteral(" · ") + account.serverLabel();
         }
         text->addWidget(Theme::label(
-            subtitle, 9, QFont::Normal,
+            subtitle, 11, QFont::Normal,
             account.type == PlayerAccount::Type::External ? Theme::Accent
                                                           : Theme::TextMuted,
             row));

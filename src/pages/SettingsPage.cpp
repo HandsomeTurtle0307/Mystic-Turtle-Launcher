@@ -68,13 +68,13 @@ QWidget *settingRow(Icons::Type icon,
     auto *text = new QVBoxLayout();
     text->setContentsMargins(0, 1, 0, 0);
     text->setSpacing(1);
-    auto *titleLabel = Theme::label(title, 12, QFont::DemiBold,
+    auto *titleLabel = Theme::label(title, 14, QFont::DemiBold,
                                     Theme::TextPrimary, row);
     titleLabel->setWordWrap(true);
     text->addWidget(titleLabel);
     if (!description.isEmpty()) {
-        auto *descriptionLabel = Theme::label(description, 10, QFont::Normal,
-                                              Theme::TextMuted, row);
+        auto *descriptionLabel = Theme::label(description, 12, QFont::Normal,
+                                              Theme::TextSecondary, row);
         descriptionLabel->setWordWrap(true);
         descriptionLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         text->addWidget(descriptionLabel);
@@ -105,17 +105,18 @@ QWidget *pathBlock(Icons::Type icon,
     head->addWidget(iconTile(icon, Theme::Accent, block), 0, Qt::AlignTop);
     auto *text = new QVBoxLayout();
     text->setContentsMargins(0, 1, 0, 0);
-    text->setSpacing(1);
-    text->addWidget(Theme::label(title, 12, QFont::DemiBold, Theme::TextPrimary, block));
-    text->addWidget(Theme::label(description, 10, QFont::Normal, Theme::TextMuted, block));
+    text->setSpacing(2);
+    text->addWidget(Theme::label(title, 14, QFont::DemiBold, Theme::TextPrimary, block));
+    text->addWidget(Theme::label(description, 12, QFont::Normal,
+                                 Theme::TextSecondary, block));
     head->addLayout(text, 1);
     layout->addLayout(head);
 
     auto *inputRow = new QHBoxLayout();
     inputRow->setContentsMargins(48, 0, 0, 0);
     inputRow->setSpacing(8);
-    edit->setFixedHeight(38);
-    edit->setFont(Theme::font(11));
+    edit->setFixedHeight(40);
+    edit->setFont(Theme::font(13));
     inputRow->addWidget(edit, 1);
     browse->setCompact(true);
     browse->setVariant(AccentButton::Variant::Ghost);
@@ -155,7 +156,7 @@ SettingsPage::SettingsPage(QWidget *parent)
     headerText->addWidget(Theme::label(QStringLiteral("设置"), 27, QFont::DemiBold,
                                        Theme::TextPrimary, this, true));
     headerText->addWidget(Theme::label(QStringLiteral("调整启动、内存、皮肤与高级运行选项。"),
-                                       12, QFont::Normal, Theme::TextMuted, this));
+                                       13, QFont::Normal, Theme::TextSecondary, this));
     header->addLayout(headerText);
     header->addStretch();
     root->addLayout(header);
@@ -193,10 +194,10 @@ SettingsPage::SettingsPage(QWidget *parent)
     auto *appearanceLayout = new QVBoxLayout(appearance);
     appearanceLayout->setContentsMargins(22, 19, 22, 19);
     appearanceLayout->setSpacing(0);
-    appearanceLayout->addWidget(Theme::label(QStringLiteral("外观"), 17, QFont::DemiBold,
+    appearanceLayout->addWidget(Theme::label(QStringLiteral("外观"), 18, QFont::DemiBold,
                                              Theme::TextPrimary, appearance));
     appearanceLayout->addWidget(Theme::label(QStringLiteral("界面材质、背景与过渡动效。"),
-                                             10, QFont::Normal, Theme::TextMuted, appearance));
+                                             13, QFont::Normal, Theme::TextSecondary, appearance));
     appearanceLayout->addSpacing(12);
     appearanceLayout->addWidget(Theme::divider(appearance));
     appearanceLayout->addSpacing(12);
@@ -271,8 +272,8 @@ SettingsPage::SettingsPage(QWidget *parent)
     auto *backgroundPathRow = new QHBoxLayout();
     backgroundPathRow->setContentsMargins(0, 0, 0, 0);
     backgroundPathRow->setSpacing(8);
-    m_backgroundPathEdit->setFixedHeight(38);
-    m_backgroundPathEdit->setFont(Theme::font(11));
+    m_backgroundPathEdit->setFixedHeight(40);
+    m_backgroundPathEdit->setFont(Theme::font(13));
     backgroundPathRow->addWidget(m_backgroundPathEdit, 1);
     backgroundPathRow->addWidget(backgroundBrowse);
     backgroundPathRow->addWidget(backgroundClear);
@@ -285,7 +286,7 @@ SettingsPage::SettingsPage(QWidget *parent)
     opacityLayout->setContentsMargins(0, 0, 0, 0);
     opacityLayout->setSpacing(2);
     auto *opacityValue = Theme::label(
-        QStringLiteral("%1%").arg(m_backgroundOpacity), 11,
+        QStringLiteral("%1%").arg(m_backgroundOpacity), 13,
         QFont::DemiBold, Theme::Accent, opacityControl);
     opacityValue->setAlignment(Qt::AlignRight);
     opacityLayout->addWidget(opacityValue);
@@ -316,10 +317,10 @@ SettingsPage::SettingsPage(QWidget *parent)
     auto *gameLayout = new QVBoxLayout(game);
     gameLayout->setContentsMargins(22, 19, 22, 19);
     gameLayout->setSpacing(0);
-    gameLayout->addWidget(Theme::label(QStringLiteral("下载与本地文件"), 17, QFont::DemiBold,
+    gameLayout->addWidget(Theme::label(QStringLiteral("下载与本地文件"), 18, QFont::DemiBold,
                                        Theme::TextPrimary, game));
     gameLayout->addWidget(Theme::label(QStringLiteral("游戏目录与文件下载源（Java 运行时同样使用此下载源）。"),
-                                       10, QFont::Normal, Theme::TextMuted, game));
+                                       13, QFont::Normal, Theme::TextSecondary, game));
     gameLayout->addSpacing(12);
     gameLayout->addWidget(Theme::divider(game));
     gameLayout->addSpacing(12);

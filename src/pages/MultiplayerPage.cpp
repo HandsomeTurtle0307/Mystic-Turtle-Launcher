@@ -58,6 +58,10 @@ namespace {
 
 const QColor kCreateAccent = Theme::Accent;
 const QColor kJoinAccent = Theme::Blue;
+// 当 GitHub API 不可达或没有可用资源时使用的内置兜底下载地址。
+const QString kFallbackEasyTierDownloadUrl = QStringLiteral(
+    "https://github.com/EasyTier/EasyTier/releases/download/v2.7.2/"
+    "easytier-windows-x86_64-v2.7.2.zip");
 
 QString generateRoomCode()
 {
@@ -158,27 +162,27 @@ MultiplayerPage::MultiplayerPage(QWidget *parent)
     auto *titleBlock = new QVBoxLayout();
     titleBlock->setContentsMargins(0, 0, 0, 0);
     titleBlock->setSpacing(2);
-    titleBlock->addWidget(Theme::label(QStringLiteral("P2P 联机"), 21,
+    titleBlock->addWidget(Theme::label(QStringLiteral("P2P 联机"), 24,
                                        QFont::DemiBold,
                                        Theme::TextPrimary, this, true));
     titleBlock->addWidget(Theme::label(
-        QStringLiteral("通过 EasyTier 组建虚拟局域网；创建虚拟网卡需要管理员权限。"),
-        9, QFont::Normal, Theme::TextMuted, this));
-    m_easyTierPathLabel = Theme::label(QString(), 9, QFont::Normal,
+        QStringLiteral("通过 EasyTier 组建虚拟局域网，创建虚拟网卡需要管理员权限。"),
+        12, QFont::Normal, Theme::TextSecondary, this));
+    m_easyTierPathLabel = Theme::label(QString(), 12, QFont::Normal,
                                        Theme::TextMuted, this);
     m_easyTierPathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_easyTierPathLabel->setWordWrap(true);
     titleBlock->addWidget(m_easyTierPathLabel);
     header->addLayout(titleBlock, 1);
 
-    m_connectionState = Theme::label(QStringLiteral("未连接"), 9,
+    m_connectionState = Theme::label(QStringLiteral("未连接"), 12,
                                      QFont::DemiBold, Theme::TextMuted, this);
     m_connectionState->setAlignment(Qt::AlignCenter);
-    m_connectionState->setMinimumWidth(82);
+    m_connectionState->setMinimumWidth(92);
     m_connectionState->setStyleSheet(QStringLiteral(
         "background: rgba(255, 255, 255, 5);"
         "border: 1px solid rgba(255, 255, 255, 16);"
-        "border-radius: 12px; padding: 5px 10px; color: %1;")
+        "border-radius: 14px; padding: 6px 12px; color: %1;")
         .arg(Theme::TextMuted.name()));
     header->addWidget(m_connectionState, 0, Qt::AlignVCenter);
     root->addLayout(header);
@@ -268,8 +272,8 @@ QLineEdit *MultiplayerPage::makeInput(const QString &placeholder,
     auto *input = new ModernLineEdit(text, parent);
     input->setObjectName(QStringLiteral("p2pInput"));
     input->setPlaceholderText(placeholder);
-    input->setFixedHeight(36);
-    input->setFont(Theme::font(12));
+    input->setFixedHeight(40);
+    input->setFont(Theme::font(14));
     input->setClearButtonEnabled(false);
     return input;
 }
@@ -285,26 +289,27 @@ QWidget *MultiplayerPage::buildCreateCard()
     outer->setContentsMargins(20, 18, 20, 18);
     outer->setSpacing(12);
 
-    outer->addWidget(Theme::label(QStringLiteral("创建房间"), 16,
+    outer->addWidget(Theme::label(QStringLiteral("创建房间"), 20,
                                   QFont::DemiBold, Theme::TextPrimary, card));
     outer->addWidget(Theme::label(
         QStringLiteral("设置房间信息，开启一个虚拟局域网。"),
-        10, QFont::Normal, Theme::TextMuted, card));
+        13, QFont::Normal, Theme::TextSecondary, card));
 
     auto *content = new QHBoxLayout();
     content->setContentsMargins(0, 0, 0, 0);
-    content->setSpacing(28);
+    content->setSpacing(32);
 
     auto *left = new QVBoxLayout();
     left->setContentsMargins(0, 0, 0, 0);
-    left->setSpacing(8);
-    left->addWidget(Theme::label(QStringLiteral("房间名称"), 11,
+    left->setSpacing(7);
+    left->addWidget(Theme::label(QStringLiteral("房间名称"), 13,
                                  QFont::DemiBold, Theme::TextSecondary, card));
     m_roomName = makeInput(QStringLiteral("输入房间名称"),
                            QStringLiteral("MysticTurtle 房间"), card);
     left->addWidget(m_roomName);
+    left->addSpacing(4);
 
-    left->addWidget(Theme::label(QStringLiteral("房间密码"), 11,
+    left->addWidget(Theme::label(QStringLiteral("房间密码"), 13,
                                  QFont::DemiBold, Theme::TextSecondary, card));
     auto *passwordRow = new QHBoxLayout();
     passwordRow->setContentsMargins(0, 0, 0, 0);
@@ -314,14 +319,15 @@ QWidget *MultiplayerPage::buildCreateCard()
     m_refreshButton = new AccentButton(QString(), Icons::Type::Refresh, card);
     m_refreshButton->setVariant(AccentButton::Variant::Ghost);
     m_refreshButton->setToolTip(QStringLiteral("重新生成房间密码"));
-    m_refreshButton->setFixedSize(36, 36);
+    m_refreshButton->setFixedSize(40, 40);
     connect(m_refreshButton, &QAbstractButton::clicked,
             this, &MultiplayerPage::refreshRoomCode);
     passwordRow->addWidget(m_roomPassword, 1);
     passwordRow->addWidget(m_refreshButton);
     left->addLayout(passwordRow);
+    left->addSpacing(4);
 
-    left->addWidget(Theme::label(QStringLiteral("虚拟 IP 网段"), 11,
+    left->addWidget(Theme::label(QStringLiteral("虚拟 IP 网段"), 13,
                                  QFont::DemiBold, Theme::TextSecondary, card));
     m_virtualIp = makeInput(QStringLiteral("例如 10.126.126.1"),
                             QStringLiteral("10.126.126.1"), card);
@@ -330,35 +336,35 @@ QWidget *MultiplayerPage::buildCreateCard()
                        "10.126.127.1 或 10.126.128.1。"));
     left->addWidget(m_virtualIp);
     auto *ipHint = Theme::label(
-        QStringLiteral("房间内网段地址，不是公网 IP；冲突时改用 10.126.127.1。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        QStringLiteral("房间内网地址，不是公网 IP；冲突时可用 10.126.127.1。"),
+        12, QFont::Normal, Theme::TextSecondary, card);
     ipHint->setWordWrap(true);
     left->addWidget(ipHint);
 
     auto *right = new QVBoxLayout();
     right->setContentsMargins(0, 0, 0, 0);
-    right->setSpacing(8);
-    right->addWidget(Theme::label(QStringLiteral("房间创建后"), 11,
-                                  QFont::DemiBold, Theme::TextSecondary, card));
-    auto *createTip = Theme::label(
-        QStringLiteral("把虚拟 IP 和房间密码发给朋友。进入游戏开放局域网后，"
-                       "再告诉朋友游戏端口。"),
-        11, QFont::Normal, Theme::TextMuted, card);
-    createTip->setWordWrap(true);
-    right->addWidget(createTip);
-    auto *createTip2 = Theme::label(
-        QStringLiteral("创建成功后，这里会显示复制虚拟 IP 和联机状态。"),
-        10, QFont::Normal, Theme::TextMuted, card);
-    createTip2->setWordWrap(true);
-    right->addWidget(createTip2);
+    right->setSpacing(9);
+    right->addWidget(Theme::label(QStringLiteral("房间创建后"), 15,
+                                  QFont::DemiBold, Theme::TextPrimary, card));
+    const QStringList createSteps = {
+        QStringLiteral("1. 把虚拟 IP、房间名和密码发给朋友。"),
+        QStringLiteral("2. 房主进入游戏，在菜单中点击“对局域网开放”。"),
+        QStringLiteral("3. 把游戏端口告诉朋友，让朋友直接连接。"),
+    };
+    for (const QString &step : createSteps) {
+        auto *stepLabel = Theme::label(step, 13, QFont::Normal,
+                                       Theme::TextSecondary, card);
+        stepLabel->setWordWrap(true);
+        right->addWidget(stepLabel);
+    }
     right->addStretch(1);
 
     m_createButton = new AccentButton(QStringLiteral("一键开启联机"),
                                       Icons::Type::Play, card);
     m_createButton->setVariant(AccentButton::Variant::Primary);
     m_createButton->setAccentColor(kCreateAccent);
-    m_createButton->setFont(Theme::font(14, QFont::DemiBold));
-    m_createButton->setFixedHeight(50);
+    m_createButton->setFont(Theme::font(15, QFont::DemiBold));
+    m_createButton->setFixedHeight(48);
     m_createButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     connect(m_createButton, &QAbstractButton::clicked, this, [this]() {
         if (m_easyTier->isRunning()) {
@@ -398,7 +404,6 @@ QWidget *MultiplayerPage::buildCreateCard()
             m_easyTier->startCreate(roomName, password, virtualIp);
         });
     });
-    right->addWidget(m_createButton);
 
     m_copyIpButton = new AccentButton(QStringLiteral("复制虚拟 IP"),
                                       Icons::Type::Check, card);
@@ -416,13 +421,13 @@ QWidget *MultiplayerPage::buildCreateCard()
 
     m_createHint = Theme::label(
         QStringLiteral("开放局域网后，复制上方 IP 并告诉朋友端口。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     m_createHint->setWordWrap(true);
     m_createHint->hide();
     right->addWidget(m_createHint);
 
-    m_createStatus = Theme::label(QStringLiteral("等待操作"), 11,
-                                  QFont::Normal, Theme::TextMuted, card);
+    m_createStatus = Theme::label(QStringLiteral("等待操作"), 12,
+                                  QFont::Normal, Theme::TextSecondary, card);
     m_createStatus->setWordWrap(true);
 
     left->addSpacing(6);
@@ -449,36 +454,36 @@ QWidget *MultiplayerPage::buildJoinCard()
     outer->setContentsMargins(20, 18, 20, 18);
     outer->setSpacing(12);
 
-    outer->addWidget(Theme::label(QStringLiteral("加入房间"), 16,
+    outer->addWidget(Theme::label(QStringLiteral("加入房间"), 20,
                                   QFont::DemiBold, Theme::TextPrimary, card));
     outer->addWidget(Theme::label(
         QStringLiteral("使用房间码加入，再复制游戏直连地址。"),
-        10, QFont::Normal, Theme::TextMuted, card));
+        13, QFont::Normal, Theme::TextSecondary, card));
 
     auto *content = new QHBoxLayout();
     content->setContentsMargins(0, 0, 0, 0);
-    content->setSpacing(28);
+    content->setSpacing(30);
 
     auto *left = new QVBoxLayout();
     left->setContentsMargins(0, 0, 0, 0);
     left->setSpacing(8);
-    left->addWidget(Theme::label(QStringLiteral("EasyTier 网络"), 11,
+    left->addWidget(Theme::label(QStringLiteral("EasyTier 网络"), 13,
                                  QFont::DemiBold, Theme::TextSecondary, card));
     m_joinCode = makeInput(QStringLiteral("房间名#密码"), QString(), card);
     left->addWidget(m_joinCode);
     auto *formatHint = Theme::label(
         QStringLiteral("输入房主分享的“房间名#密码”。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     formatHint->setWordWrap(true);
     left->addWidget(formatHint);
-    left->addSpacing(4);
+    left->addSpacing(6);
 
     m_joinButton = new AccentButton(QStringLiteral("加入联机"),
                                     Icons::Type::External, card);
     m_joinButton->setVariant(AccentButton::Variant::Primary);
     m_joinButton->setAccentColor(kJoinAccent);
-    m_joinButton->setFont(Theme::font(14, QFont::DemiBold));
-    m_joinButton->setFixedHeight(46);
+    m_joinButton->setFont(Theme::font(15, QFont::DemiBold));
+    m_joinButton->setFixedHeight(48);
     m_joinButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     connect(m_joinButton, &QAbstractButton::clicked, this, [this]() {
         if (m_easyTier->isRunning()) {
@@ -512,8 +517,8 @@ QWidget *MultiplayerPage::buildJoinCard()
         });
     });
     left->addWidget(m_joinButton);
-    m_joinStatus = Theme::label(QStringLiteral("等待操作"), 11,
-                                QFont::Normal, Theme::TextMuted, card);
+    m_joinStatus = Theme::label(QStringLiteral("等待操作"), 12,
+                                QFont::Normal, Theme::TextSecondary, card);
     m_joinStatus->setWordWrap(true);
     left->addWidget(m_joinStatus);
     left->addStretch(1);
@@ -528,11 +533,11 @@ QWidget *MultiplayerPage::buildJoinCard()
     auto *right = new QVBoxLayout();
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(8);
-    right->addWidget(Theme::label(QStringLiteral("游戏直连"), 11,
-                                  QFont::DemiBold, Theme::TextSecondary, card));
+    right->addWidget(Theme::label(QStringLiteral("游戏直连"), 15,
+                                  QFont::DemiBold, Theme::TextPrimary, card));
     auto *directHint = Theme::label(
         QStringLiteral("加入网络后，填写房主虚拟 IP 和游戏端口。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        13, QFont::Normal, Theme::TextSecondary, card);
     directHint->setWordWrap(true);
     right->addWidget(directHint);
 
@@ -549,8 +554,8 @@ QWidget *MultiplayerPage::buildJoinCard()
     m_connectHostButton = new AccentButton(QStringLiteral("复制 IP:端口"),
                                             Icons::Type::External, card);
     m_connectHostButton->setVariant(AccentButton::Variant::Secondary);
-    m_connectHostButton->setFont(Theme::font(12, QFont::DemiBold));
-    m_connectHostButton->setFixedHeight(36);
+    m_connectHostButton->setFont(Theme::font(14, QFont::DemiBold));
+    m_connectHostButton->setFixedHeight(40);
     m_connectHostButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_connectHostButton->setToolTip(QStringLiteral("复制房主虚拟 IP 和游戏端口"));
     connect(m_connectHostButton, &QAbstractButton::clicked, this, [this]() {
@@ -569,7 +574,7 @@ QWidget *MultiplayerPage::buildJoinCard()
 
     auto *directNote = Theme::label(
         QStringLiteral("复制后，在游戏内“多人游戏 → 直接连接”中粘贴加入。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     directNote->setWordWrap(true);
     right->addWidget(directNote);
     right->addStretch(1);
@@ -594,11 +599,11 @@ QWidget *MultiplayerPage::buildGuidePage()
     outer->setContentsMargins(22, 18, 22, 18);
     outer->setSpacing(12);
 
-    outer->addWidget(Theme::label(QStringLiteral("使用说明"), 16,
+    outer->addWidget(Theme::label(QStringLiteral("使用说明"), 20,
                                   QFont::DemiBold, Theme::TextPrimary, card));
     outer->addWidget(Theme::label(
         QStringLiteral("按顺序完成四步，就可以和朋友进入同一个世界。"),
-        10, QFont::Normal, Theme::TextMuted, card));
+        13, QFont::Normal, Theme::TextSecondary, card));
 
     const struct {
         const char *number;
@@ -615,23 +620,23 @@ QWidget *MultiplayerPage::buildGuidePage()
         auto *row = new QHBoxLayout();
         row->setContentsMargins(0, 2, 0, 2);
         row->setSpacing(12);
-        auto *number = Theme::label(QString::fromLatin1(step.number), 11,
+        auto *number = Theme::label(QString::fromLatin1(step.number), 13,
                                     QFont::DemiBold, Theme::Amber, card);
         number->setAlignment(Qt::AlignCenter);
-        number->setFixedSize(26, 26);
+        number->setFixedSize(28, 28);
         number->setStyleSheet(QStringLiteral(
             "background: rgba(255, 198, 109, 16);"
             "border: 1px solid rgba(255, 198, 109, 38);"
-            "border-radius: 13px; color: %1;")
+            "border-radius: 14px; color: %1;")
             .arg(Theme::Amber.name()));
         row->addWidget(number, 0, Qt::AlignTop);
         auto *text = new QVBoxLayout();
         text->setContentsMargins(0, 0, 0, 0);
-        text->setSpacing(1);
-        text->addWidget(Theme::label(QString::fromUtf8(step.title), 11,
+        text->setSpacing(2);
+        text->addWidget(Theme::label(QString::fromUtf8(step.title), 14,
                                      QFont::DemiBold, Theme::TextPrimary, card));
-        auto *description = Theme::label(QString::fromUtf8(step.description), 10,
-                                         QFont::Normal, Theme::TextMuted, card);
+        auto *description = Theme::label(QString::fromUtf8(step.description), 12,
+                                         QFont::Normal, Theme::TextSecondary, card);
         description->setWordWrap(true);
         text->addWidget(description);
         row->addLayout(text, 1);
@@ -642,31 +647,31 @@ QWidget *MultiplayerPage::buildGuidePage()
     outer->addWidget(Theme::divider(card));
     outer->addSpacing(4);
 
-    outer->addWidget(Theme::label(QStringLiteral("虚拟 IP 怎么填"), 11,
-                                  QFont::DemiBold, Theme::TextSecondary, card));
+    outer->addWidget(Theme::label(QStringLiteral("虚拟 IP 怎么填"), 14,
+                                  QFont::DemiBold, Theme::TextPrimary, card));
     auto *ipHelp = Theme::label(
         QStringLiteral("虚拟 IP 是 EasyTier 房间内的局域网地址，不是公网 IP。"
                        "推荐保持 10.126.126.1；如果本地网络也使用这个网段，"
                        "请改成 10.126.127.1。IP 冲突会导致朋友找不到房间或连接超时。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     ipHelp->setWordWrap(true);
     outer->addWidget(ipHelp);
 
-    outer->addWidget(Theme::label(QStringLiteral("游戏直连怎么连"), 11,
-                                  QFont::DemiBold, Theme::TextSecondary, card));
+    outer->addWidget(Theme::label(QStringLiteral("游戏直连怎么连"), 14,
+                                  QFont::DemiBold, Theme::TextPrimary, card));
     auto *gameHelp = Theme::label(
         QStringLiteral("加入方需要先进入同一个 EasyTier 房间，再填写房主的虚拟 IP "
                        "和游戏端口。复制 IP:端口后，到 Minecraft 的“直接连接”中粘贴。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     gameHelp->setWordWrap(true);
     outer->addWidget(gameHelp);
 
-    outer->addWidget(Theme::label(QStringLiteral("权限与防火墙"), 11,
-                                  QFont::DemiBold, Theme::TextSecondary, card));
+    outer->addWidget(Theme::label(QStringLiteral("权限与防火墙"), 14,
+                                  QFont::DemiBold, Theme::TextPrimary, card));
     auto *permissionHelp = Theme::label(
         QStringLiteral("EasyTier 创建虚拟网卡需要管理员权限。首次运行时请允许 "
                        "EasyTier 和 Java 通过 Windows 防火墙，否则可能显示已连接但游戏无法进入。"),
-        10, QFont::Normal, Theme::TextMuted, card);
+        12, QFont::Normal, Theme::TextSecondary, card);
     permissionHelp->setWordWrap(true);
     outer->addWidget(permissionHelp);
 
@@ -687,10 +692,10 @@ QWidget *MultiplayerPage::buildConsole()
 
     auto *header = new QHBoxLayout();
     header->setContentsMargins(0, 0, 0, 0);
-    header->addWidget(Theme::label(QStringLiteral("运行日志"), 11,
+    header->addWidget(Theme::label(QStringLiteral("运行日志"), 15,
                                    QFont::DemiBold, Theme::TextSecondary, card));
     header->addSpacing(8);
-    header->addWidget(Theme::label(QStringLiteral("EASYTIER"), 8,
+    header->addWidget(Theme::label(QStringLiteral("EASYTIER"), 10,
                                    QFont::Normal, Theme::TextMuted, card));
     header->addStretch();
     auto *checkEasyTier = new AccentButton(QStringLiteral("检查 EasyTier 状态"),
@@ -831,7 +836,7 @@ QWidget *MultiplayerPage::buildConsole()
     m_log->setUndoRedoEnabled(false);
     m_log->setMaximumBlockCount(500);
     m_log->setMinimumHeight(280);
-    m_log->setFont(QFont(QStringLiteral("Consolas"), 10));
+    m_log->setFont(QFont(QStringLiteral("Consolas"), 11));
     m_log->setFrameShape(QFrame::NoFrame);
     layout->addWidget(m_log, 1);
     return card;
@@ -1138,22 +1143,42 @@ void MultiplayerPage::ensureEasyTier(std::function<void(bool)> callback)
     m_ensureCallback = std::move(callback);
     appendLog(QStringLiteral("未检测到 EasyTier，正在获取最新版本信息..."));
 
+    const auto beginDownloadWithUrl = [this, directory](const QString &downloadUrl) {
+        m_easyTierDirectory = directory;
+        m_easyTierZipPath = QDir(directory).filePath(
+            QStringLiteral("easytier-download.zip"));
+        m_easyTierDownloadUrls.clear();
+        const QStringList mirrorPrefixes = {
+            QStringLiteral("https://ghfast.top/"),
+            QStringLiteral("https://gh-proxy.com/"),
+            QStringLiteral("https://ghproxy.net/"),
+            QStringLiteral("https://gh-proxy.org/")
+        };
+        for (const QString &prefix : mirrorPrefixes) {
+            m_easyTierDownloadUrls.append(prefix + downloadUrl);
+        }
+        // 官方地址作为最后兜底。
+        m_easyTierDownloadUrls.append(downloadUrl);
+        m_easyTierDownloadIndex = 0;
+        startEasyTierDownload();
+    };
+
     QNetworkRequest request(QUrl(
         QStringLiteral("https://api.github.com/repos/EasyTier/EasyTier/releases/latest")));
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("MysticTurtle/1.0"));
+                      QStringLiteral("MysticTurtle/3.0"));
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(20000);
+    request.setTransferTimeout(12000);
     QNetworkReply *releaseReply = m_network->get(request);
     connect(releaseReply, &QNetworkReply::finished, this,
-            [this, releaseReply, directory]() {
+            [this, releaseReply, beginDownloadWithUrl]() {
         releaseReply->deleteLater();
         if (releaseReply->error() != QNetworkReply::NoError) {
-            appendLog(QStringLiteral("获取 EasyTier 版本失败：%1")
+            appendLog(QStringLiteral("获取 EasyTier 最新版本失败（%1），改用内置版本 v2.7.2。")
                           .arg(releaseReply->errorString()));
-            finishEnsure(false);
+            beginDownloadWithUrl(kFallbackEasyTierDownloadUrl);
             return;
         }
 
@@ -1161,9 +1186,9 @@ void MultiplayerPage::ensureEasyTier(std::function<void(bool)> callback)
         const QJsonDocument document =
             QJsonDocument::fromJson(releaseReply->readAll(), &parseError);
         if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-            appendLog(QStringLiteral("EasyTier Release JSON 无效：%1")
+            appendLog(QStringLiteral("EasyTier Release JSON 无效（%1），改用内置版本 v2.7.2。")
                           .arg(parseError.errorString()));
-            finishEnsure(false);
+            beginDownloadWithUrl(kFallbackEasyTierDownloadUrl);
             return;
         }
 
@@ -1182,27 +1207,12 @@ void MultiplayerPage::ensureEasyTier(std::function<void(bool)> callback)
             }
         }
         if (downloadUrl.isEmpty()) {
-            appendLog(QStringLiteral("没有找到 EasyTier Windows x64 压缩包。"));
-            finishEnsure(false);
+            appendLog(QStringLiteral("没有找到 EasyTier Windows x64 压缩包，改用内置版本 v2.7.2。"));
+            beginDownloadWithUrl(kFallbackEasyTierDownloadUrl);
             return;
         }
 
-        m_easyTierDirectory = directory;
-        m_easyTierZipPath = QDir(directory).filePath(
-            QStringLiteral("easytier-download.zip"));
-        m_easyTierDownloadUrls.clear();
-        const QStringList mirrorPrefixes = {
-            QStringLiteral("https://ghfast.top/"),
-            QStringLiteral("https://gh-proxy.com/"),
-            QStringLiteral("https://ghproxy.net/")
-        };
-        for (const QString &prefix : mirrorPrefixes) {
-            m_easyTierDownloadUrls.append(prefix + downloadUrl);
-        }
-        // 官方地址作为最后兜底。
-        m_easyTierDownloadUrls.append(downloadUrl);
-        m_easyTierDownloadIndex = 0;
-        startEasyTierDownload();
+        beginDownloadWithUrl(downloadUrl);
     });
 }
 

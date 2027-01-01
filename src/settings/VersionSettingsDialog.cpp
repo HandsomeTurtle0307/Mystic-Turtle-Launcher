@@ -212,7 +212,7 @@ QWidget *VersionSettingsDialog::buildContent()
         : m_globalSettings.effectiveMemoryMb();
     m_memorySlider->setValue(initialMemory);
     m_memorySpin->setValue(initialMemory);
-    m_memoryHint = Theme::label(QString(), 9, QFont::Normal,
+    m_memoryHint = Theme::label(QString(), 11, QFont::Normal,
                                 Theme::TextMuted, memoryControl);
     memoryControlLayout->addWidget(m_memorySlider, 1);
     memoryControlLayout->addWidget(m_memorySpin);
@@ -301,7 +301,7 @@ QWidget *VersionSettingsDialog::buildContent()
     javaControlLayout->addWidget(m_javaPath, 1);
     javaControlLayout->addWidget(m_javaBrowse);
     javaLayout->addWidget(javaControl);
-    m_javaHint = Theme::label(QString(), 9, QFont::Normal,
+    m_javaHint = Theme::label(QString(), 11, QFont::Normal,
                               Theme::TextMuted, javaCard);
     javaLayout->addWidget(m_javaHint);
     layout->addWidget(javaCard);
@@ -378,7 +378,7 @@ QWidget *VersionSettingsDialog::buildSection(const QString &title,
     layout->setSpacing(9);
     layout->addWidget(Theme::label(title, 15, QFont::DemiBold,
                                    Theme::TextPrimary, card));
-    layout->addWidget(Theme::label(description, 9, QFont::Normal,
+    layout->addWidget(Theme::label(description, 11, QFont::Normal,
                                    Theme::TextMuted, card));
     layout->addSpacing(2);
     return card;
@@ -398,7 +398,7 @@ QWidget *VersionSettingsDialog::buildSettingRow(const QString &title,
     text->setSpacing(2);
     text->addWidget(Theme::label(title, 11, QFont::DemiBold,
                                  Theme::TextPrimary, row));
-    text->addWidget(Theme::label(description, 9, QFont::Normal,
+    text->addWidget(Theme::label(description, 11, QFont::Normal,
                                  Theme::TextMuted, row));
     layout->addLayout(text, 1);
     layout->addWidget(control, 0, Qt::AlignVCenter);

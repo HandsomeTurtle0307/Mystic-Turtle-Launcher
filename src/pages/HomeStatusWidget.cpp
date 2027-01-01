@@ -90,7 +90,7 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
         icon->setFixedSize(19, 19);
         icon->setAlignment(Qt::AlignCenter);
         rowLayout->addWidget(icon);
-        rowLayout->addWidget(Theme::label(services[i].name, 11, QFont::Normal,
+        rowLayout->addWidget(Theme::label(services[i].name, 13, QFont::Normal,
                                           Theme::TextSecondary, row));
         rowLayout->addStretch();
 
@@ -106,7 +106,7 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
         dot->setFixedWidth(12);
         rowLayout->addWidget(dot, 0, Qt::AlignVCenter);
 
-        auto *state = Theme::label(QStringLiteral("未检测"), 10, QFont::Normal,
+        auto *state = Theme::label(QStringLiteral("未检测"), 12, QFont::Normal,
                                    Theme::TextMuted, row);
         state->setMinimumWidth(48);
         state->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -126,11 +126,11 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
     auto *versionHeader = new QHBoxLayout();
     versionHeader->setContentsMargins(0, 0, 0, 0);
     versionHeader->setSpacing(10);
-    versionHeader->addWidget(Theme::label(QStringLiteral("版本信息"), 13,
+    versionHeader->addWidget(Theme::label(QStringLiteral("版本信息"), 15,
                                           QFont::DemiBold, Theme::TextPrimary,
                                           this));
     versionHeader->addStretch();
-    m_versionStatus = Theme::label(QStringLiteral("正在获取…"), 9,
+    m_versionStatus = Theme::label(QStringLiteral("正在获取…"), 11,
                                    QFont::Normal, Theme::TextMuted, this);
     versionHeader->addWidget(m_versionStatus);
     root->addLayout(versionHeader);
@@ -142,10 +142,10 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
         auto *layout = new QHBoxLayout(row);
         layout->setContentsMargins(0, 2, 0, 2);
         layout->setSpacing(10);
-        layout->addWidget(Theme::label(name, 10, QFont::Normal,
+        layout->addWidget(Theme::label(name, 12, QFont::Normal,
                                        Theme::TextMuted, row));
         layout->addStretch();
-        *value = Theme::label(QStringLiteral("获取中…"), 11, QFont::DemiBold,
+        *value = Theme::label(QStringLiteral("获取中…"), 13, QFont::DemiBold,
                               Theme::TextSecondary, row);
         (*value)->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         layout->addWidget(*value);
@@ -158,7 +158,7 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
     auto *wikiLayout = new QHBoxLayout(wikiRow);
     wikiLayout->setContentsMargins(0, 2, 0, 2);
     wikiLayout->setSpacing(10);
-    wikiLayout->addWidget(Theme::label(QStringLiteral("官方 Wiki"), 10,
+    wikiLayout->addWidget(Theme::label(QStringLiteral("官方 Wiki"), 12,
                                        QFont::Normal, Theme::TextMuted, wikiRow));
     wikiLayout->addStretch();
     m_wikiLabel = new QLabel(
@@ -175,7 +175,7 @@ HomeStatusWidget::HomeStatusWidget(QWidget *parent)
     root->addWidget(wikiRow);
 
     m_rowErrors = QStringList{QString(), QString(), QString(), QString()};
-    m_errorLabel = Theme::label(QString(), 9, QFont::Normal,
+    m_errorLabel = Theme::label(QString(), 11, QFont::Normal,
                                 Theme::Danger, this);
     m_errorLabel->setWordWrap(true);
     m_errorLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);

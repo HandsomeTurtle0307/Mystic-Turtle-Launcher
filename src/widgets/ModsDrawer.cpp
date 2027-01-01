@@ -305,7 +305,7 @@ void ModsDrawer::buildUi()
         rowLayout->addWidget(nameLabel, 1);
 
         if (!mod.version.isEmpty()) {
-            rowLayout->addWidget(Theme::label(mod.version, 9, QFont::Normal,
+            rowLayout->addWidget(Theme::label(mod.version, 11, QFont::Normal,
                                               Theme::TextMuted, row));
         }
 
