@@ -63,7 +63,6 @@
 #include <QSizePolicy>
 #include <QScrollArea>
 #include <QStandardPaths>
-#include <QToolButton>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVBoxLayout>
@@ -244,14 +243,124 @@ private:
     bool m_hovered = false;
 };
 
+// Flat list row used by the details dialog (group headers and version rows).
+class FlatListButton : public QPushButton
+{
+public:
+    explicit FlatListButton(QWidget *parent = nullptr,
+                            qreal radius = 10.0,
+                            int baseAlpha = 6)
+        : QPushButton(parent)
+        , m_hoverAnimation(new QVariantAnimation(this))
+        , m_radius(radius)
+        , m_baseAlpha(baseAlpha)
+    {
+        setFlat(true);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAutoFillBackground(false);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+        m_hoverAnimation->setDuration(Theme::MotionNormal);
+        m_hoverAnimation->setEasingCurve(QEasingCurve::OutCubic);
+        connect(m_hoverAnimation, &QVariantAnimation::valueChanged, this,
+                [this](const QVariant &value) {
+            m_hover = qBound(0.0, value.toReal(), 1.0);
+            update();
+        });
+    }
+
+protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        QPushButton::enterEvent(event);
+        animateHover(1.0);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        QPushButton::leaveEvent(event);
+        animateHover(0.0);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF card = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const qreal hover = m_hover;
+        const bool pressed = isDown() && isEnabled();
+        const bool checked = isCheckable() && isChecked();
+        const bool active = hover > 0.01 || checked;
+
+        int alpha = int(m_baseAlpha + 4 * hover);
+        if (pressed) {
+            alpha = 4;
+        }
+        if (checked) {
+            alpha = qMax(alpha, m_baseAlpha + 2);
+        }
+
+        QPainterPath clip;
+        clip.addRoundedRect(card, m_radius, m_radius);
+        painter.setClipPath(clip);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(255, 255, 255, alpha));
+        painter.drawRect(card);
+        if (active) {
+            QColor tint = Theme::Accent;
+            tint.setAlphaF((checked ? 0.055 : 0.04) * qMax(hover, checked ? 1.0 : 0.0));
+            painter.setBrush(tint);
+            painter.drawRect(card);
+        }
+        painter.setClipping(false);
+
+        QColor border = blendColors(QColor(255, 255, 255, 20),
+                                    QColor(Theme::Accent.red(), Theme::Accent.green(),
+                                           Theme::Accent.blue(), 110),
+                                    hover);
+        if (checked) {
+            border = blendColors(border, Theme::Accent, 0.28);
+        }
+        if (hasFocus() && isEnabled()) {
+            border = blendColors(border, Theme::Accent, 0.5);
+        }
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(border, 1.0));
+        painter.drawRoundedRect(card, m_radius, m_radius);
+    }
+
+private:
+    void animateHover(qreal target)
+    {
+        m_hoverAnimation->stop();
+        if (!Theme::animationsEnabled()) {
+            m_hover = target;
+            update();
+            return;
+        }
+        m_hoverAnimation->setStartValue(m_hover);
+        m_hoverAnimation->setEndValue(target);
+        m_hoverAnimation->start();
+    }
+
+    QVariantAnimation *m_hoverAnimation = nullptr;
+    qreal m_radius = 10.0;
+    int m_baseAlpha = 6;
+    qreal m_hover = 0.0;
+};
+
 QLabel *makeChip(const QString &text,
                  const QString &foreground,
                  const QString &background,
                  const QString &border,
-                 QWidget *parent)
+                 QWidget *parent,
+                 int pixelSize = 10)
 {
     auto *chip = new QLabel(text, parent);
-    chip->setFont(Theme::font(10, QFont::DemiBold));
+    chip->setFont(Theme::font(pixelSize, QFont::DemiBold));
     chip->setAlignment(Qt::AlignCenter);
     chip->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     chip->setStyleSheet(QStringLiteral(
@@ -436,20 +545,6 @@ QLabel *mutedLabel(const QString &text, QWidget *parent)
     return Theme::label(text, 11, QFont::Normal, Theme::TextMuted, parent);
 }
 
-QWidget *metadataItem(const QString &labelText,
-                      const QString &value,
-                      QWidget *parent)
-{
-    auto *item = new QWidget(parent);
-    auto *layout = new QVBoxLayout(item);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(3);
-    layout->addWidget(mutedLabel(labelText, item));
-    layout->addWidget(Theme::label(value, 11, QFont::DemiBold,
-                                   Theme::TextPrimary, item));
-    return item;
-}
-
 void requestProjectVersions(const QString &projectId,
                             const QString &projectTitle,
                             const QString &categoryName,
@@ -628,31 +723,43 @@ void requestProjectVersions(const QString &projectId,
             auto *group = new QWidget(dialog);
             auto *groupLayout = new QVBoxLayout(group);
             groupLayout->setContentsMargins(0, 0, 0, 6);
-            groupLayout->setSpacing(4);
+            groupLayout->setSpacing(6);
 
-            auto *toggle = new QToolButton(group);
-            toggle->setText(QStringLiteral("%1  ·  %2 个版本")
-                                .arg(groupTitle)
-                                .arg(versions.size()));
-            toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            toggle->setArrowType(expanded ? Qt::UpArrow : Qt::DownArrow);
+            auto *toggle = new FlatListButton(group, 11.0, 8);
             toggle->setCheckable(true);
             toggle->setChecked(expanded);
-            toggle->setStyleSheet(QStringLiteral(
-                "QToolButton { color: %1; background: rgba(255, 255, 255, 7);"
-                "border: 1px solid %2; border-radius: 8px; padding: 8px 10px;"
-                "text-align: left; font-weight: 600; }"
-                "QToolButton:hover { background: rgba(110, 231, 183, 14);"
-                "border-color: %3; }")
-                .arg(Theme::TextPrimary.name(), Theme::borderCss(),
-                     QColor(Theme::Accent.red(), Theme::Accent.green(),
-                            Theme::Accent.blue(), 90).name(QColor::HexArgb)));
+            toggle->setMinimumHeight(44);
+            auto *toggleLayout = new QHBoxLayout(toggle);
+            toggleLayout->setContentsMargins(14, 8, 12, 8);
+            toggleLayout->setSpacing(8);
+            toggleLayout->addWidget(Theme::label(groupTitle, 14, QFont::DemiBold,
+                                                 Theme::TextPrimary, toggle),
+                                    0, Qt::AlignVCenter);
+            toggleLayout->addWidget(
+                makeChip(QStringLiteral("%1 个版本").arg(versions.size()),
+                         Theme::TextSecondary.name(),
+                         QStringLiteral("rgba(255, 255, 255, 10)"),
+                         QStringLiteral("rgba(255, 255, 255, 16)"), toggle, 10),
+                0, Qt::AlignVCenter);
+            toggleLayout->addStretch();
+            auto *toggleChevron = new QLabel(toggle);
+            toggleChevron->setFixedSize(18, 18);
+            toggleChevron->setAlignment(Qt::AlignCenter);
+            toggleChevron->setAttribute(Qt::WA_TransparentForMouseEvents);
+            toggleLayout->addWidget(toggleChevron, 0, Qt::AlignVCenter);
+            const auto updateToggleChevron = [toggleChevron](bool open) {
+                const QIcon icon = Icons::icon(
+                    open ? Icons::Type::ChevronDown : Icons::Type::ChevronRight,
+                    Theme::TextSecondary, 16);
+                toggleChevron->setPixmap(icon.pixmap(QSize(16, 16), 2.0));
+            };
+            updateToggleChevron(expanded);
             groupLayout->addWidget(toggle);
 
             auto *items = new QWidget(group);
             auto *itemsLayout = new QVBoxLayout(items);
-            itemsLayout->setContentsMargins(2, 0, 0, 2);
-            itemsLayout->setSpacing(2);
+            itemsLayout->setContentsMargins(0, 0, 0, 2);
+            itemsLayout->setSpacing(5);
 
             for (const QJsonObject &version : versions) {
                 const QJsonArray files = version.value(QStringLiteral("files")).toArray();
@@ -673,26 +780,38 @@ void requestProjectVersions(const QString &projectId,
                     continue;
                 }
 
-                auto *versionButton = new QPushButton(items);
-                versionButton->setCursor(Qt::PointingHandCursor);
-                versionButton->setToolTip(fileName);
-                versionButton->setStyleSheet(QStringLiteral(
-                    "QPushButton { background: transparent; border: none; border-radius: 8px;"
-                    "text-align: left; padding: 7px 8px; }"
-                    "QPushButton:hover { background: rgba(110, 231, 183, 14); }"));
-                versionButton->setMinimumHeight(46);
+                const QString actionText =
+                    projectType == QStringLiteral("modpack")
+                        ? QStringLiteral("安装整合包")
+                        : projectType == QStringLiteral("mod")
+                              ? QStringLiteral("下载")
+                              : QStringLiteral("安装");
+                const QString actionDescription =
+                    projectType == QStringLiteral("modpack")
+                        ? QStringLiteral("安装整合包")
+                        : projectType == QStringLiteral("resourcepack")
+                              ? QStringLiteral("下载并安装到 resourcepacks 文件夹")
+                              : projectType == QStringLiteral("shader")
+                                    ? QStringLiteral("下载并安装到 shaderpacks 文件夹")
+                                    : projectType == QStringLiteral("datapack")
+                                          ? QStringLiteral("下载并安装到 datapacks 文件夹")
+                                          : QStringLiteral("下载");
+
+                auto *versionButton = new FlatListButton(items, 10.0, 5);
+                versionButton->setToolTip(QStringLiteral("%1\n%2").arg(fileName, actionDescription));
+                versionButton->setMinimumHeight(56);
                 auto *versionLayout = new QHBoxLayout(versionButton);
-                versionLayout->setContentsMargins(4, 1, 4, 1);
+                versionLayout->setContentsMargins(14, 9, 12, 9);
                 versionLayout->setSpacing(10);
 
                 auto *versionText = new QVBoxLayout();
                 versionText->setContentsMargins(0, 0, 0, 0);
-                versionText->setSpacing(2);
+                versionText->setSpacing(5);
                 const QString number =
                     version.value(QStringLiteral("version_number")).toString();
                 versionText->addWidget(Theme::label(
                     number.isEmpty() ? QStringLiteral("未命名版本") : number,
-                    11, QFont::DemiBold, Theme::TextPrimary, versionButton));
+                    13, QFont::DemiBold, Theme::TextPrimary, versionButton));
                 QJsonArray loaders = version.value(QStringLiteral("loaders")).toArray();
                 QStringList loaderNames;
                 QStringList versionLoaders;
@@ -701,26 +820,43 @@ void requestProjectVersions(const QString &projectId,
                     versionLoaders.append(loaderId);
                     loaderNames.append(prettyLoader(loaderId));
                 }
-                const QString details = QStringLiteral("%1  ·  %2")
-                    .arg(loaderNames.isEmpty()
-                             ? QStringLiteral("加载器未标注")
-                             : loaderNames.join(QStringLiteral(" / ")),
-                         formattedDateShort(
-                             version.value(QStringLiteral("date_published")).toString()));
-                versionText->addWidget(mutedLabel(details, versionButton));
+
+                auto *versionMeta = new QHBoxLayout();
+                versionMeta->setContentsMargins(0, 0, 0, 0);
+                versionMeta->setSpacing(5);
+                if (loaderNames.isEmpty()) {
+                    versionMeta->addWidget(makeChip(
+                        QStringLiteral("加载器未标注"), Theme::TextMuted.name(),
+                        QStringLiteral("rgba(255, 255, 255, 9)"),
+                        QStringLiteral("rgba(255, 255, 255, 14)"), versionButton));
+                } else {
+                    for (const QString &loaderName : loaderNames) {
+                        versionMeta->addWidget(makeChip(
+                            loaderName, Theme::Accent.name(),
+                            QStringLiteral("rgba(110, 231, 183, 20)"),
+                            QStringLiteral("rgba(110, 231, 183, 55)"), versionButton));
+                    }
+                }
+                versionMeta->addWidget(makeChip(
+                    formattedDateShort(
+                        version.value(QStringLiteral("date_published")).toString()),
+                    Theme::TextSecondary.name(),
+                    QStringLiteral("rgba(255, 255, 255, 10)"),
+                    QStringLiteral("rgba(255, 255, 255, 16)"), versionButton));
+                versionMeta->addStretch();
+                versionText->addLayout(versionMeta);
                 versionLayout->addLayout(versionText, 1);
-                versionLayout->addWidget(Theme::label(
-                    projectType == QStringLiteral("modpack")
-                        ? QStringLiteral("安装整合包")
-                        : projectType == QStringLiteral("resourcepack")
-                            ? QStringLiteral("下载并安装到 resourcepacks 文件夹")
-                            : projectType == QStringLiteral("shader")
-                                ? QStringLiteral("下载并安装到 shaderpacks 文件夹")
-                                : projectType == QStringLiteral("datapack")
-                                    ? QStringLiteral("下载并安装到 datapacks 文件夹")
-                                    : QStringLiteral("下载"),
-                    10, QFont::DemiBold,
-                    Theme::Accent, versionButton));
+
+                auto *actionLabel = new QLabel(actionText, versionButton);
+                actionLabel->setFont(Theme::font(11, QFont::DemiBold));
+                actionLabel->setAlignment(Qt::AlignCenter);
+                actionLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+                actionLabel->setStyleSheet(QStringLiteral(
+                    "QLabel { color: %1; background: rgba(110, 231, 183, 20);"
+                    "border: 1px solid rgba(110, 231, 183, 55); border-radius: 9px;"
+                    "padding: 4px 11px; }")
+                    .arg(Theme::Accent.name()));
+                versionLayout->addWidget(actionLabel, 0, Qt::AlignVCenter);
                 itemsLayout->addWidget(versionButton);
 
                 const QByteArray sha1 =
@@ -929,9 +1065,9 @@ void requestProjectVersions(const QString &projectId,
 
             items->setVisible(expanded);
             groupLayout->addWidget(items);
-            QObject::connect(toggle, &QToolButton::toggled, group,
-                             [items, toggle](bool expanded) {
-                toggle->setArrowType(expanded ? Qt::UpArrow : Qt::DownArrow);
+            QObject::connect(toggle, &QPushButton::toggled, group,
+                             [items, updateToggleChevron](bool expanded) {
+                updateToggleChevron(expanded);
                 if (!Theme::animationsEnabled()) {
                     items->setVisible(expanded);
                     items->setMaximumHeight(QWIDGETSIZE_MAX);
@@ -1737,39 +1873,66 @@ void DownloadModsPage::showProjectDetails(const QJsonObject &project)
     auto *summary = new CardWidget(dialog);
     summary->setInteractive(false);
     auto *summaryLayout = new QVBoxLayout(summary);
-    summaryLayout->setContentsMargins(18, 16, 18, 16);
-    summaryLayout->setSpacing(10);
+    summaryLayout->setContentsMargins(20, 18, 20, 18);
+    summaryLayout->setSpacing(12);
 
     auto *summaryTop = new QHBoxLayout();
     summaryTop->setContentsMargins(0, 0, 0, 0);
-    summaryTop->setSpacing(12);
+    summaryTop->setSpacing(16);
     auto *icon = new QLabel(summary);
-    icon->setFixedSize(72, 72);
+    icon->setFixedSize(68, 68);
     icon->setAlignment(Qt::AlignCenter);
     icon->setAttribute(Qt::WA_TransparentForMouseEvents);
-    icon->setStyleSheet(QStringLiteral("background: rgba(255,255,255,12);"
-                                       "border-radius: 12px;"));
-    summaryTop->addWidget(icon);
+    icon->setFont(Theme::font(24, QFont::DemiBold));
+    icon->setStyleSheet(QStringLiteral(
+        "QLabel { background: rgba(255, 255, 255, 9);"
+        "border: 1px solid rgba(255, 255, 255, 16); border-radius: 15px;"
+        "color: rgba(241, 246, 243, 140); }"));
+    icon->setText(title.left(1).toUpper());
+    summaryTop->addWidget(icon, 0, Qt::AlignTop);
     setRemoteIcon(m_network, project.value(QStringLiteral("icon_url")).toString(),
-                  icon, QSize(72, 72));
+                  icon, QSize(52, 52));
 
     auto *titleBlock = new QVBoxLayout();
     titleBlock->setContentsMargins(0, 0, 0, 0);
-    titleBlock->setSpacing(3);
-    titleBlock->addWidget(Theme::label(title, 20, QFont::DemiBold,
-                                       Theme::TextPrimary, summary));
+    titleBlock->setSpacing(5);
+
     const QString slug = project.value(QStringLiteral("slug")).toString();
-    titleBlock->addWidget(mutedLabel(
-        slug.isEmpty() ? QStringLiteral("Modrinth %1 项目").arg(m_categoryName)
-                       : QStringLiteral("英文名 / Modrinth ID：%1").arg(slug),
-        summary));
+    auto *titleRow = new QHBoxLayout();
+    titleRow->setContentsMargins(0, 0, 0, 0);
+    titleRow->setSpacing(8);
+    titleRow->addWidget(Theme::label(title, 22, QFont::DemiBold,
+                                     Theme::TextPrimary, summary),
+                        0, Qt::AlignVCenter);
+    if (!slug.isEmpty()) {
+        auto *slugLabel = new QLabel(slug, summary);
+        slugLabel->setFont(Theme::font(11, QFont::DemiBold));
+        slugLabel->setToolTip(QStringLiteral("Modrinth 项目 ID：%1").arg(slug));
+        slugLabel->setStyleSheet(QStringLiteral(
+            "QLabel { color: %1; background: rgba(255, 255, 255, 9);"
+            "border: 1px solid rgba(255, 255, 255, 14); border-radius: 7px;"
+            "padding: 1px 7px; }")
+            .arg(Theme::TextMuted.name()));
+        titleRow->addWidget(slugLabel, 0, Qt::AlignVCenter);
+    } else {
+        titleRow->addWidget(makeChip(QStringLiteral("Modrinth %1 项目").arg(m_categoryName),
+                                     Theme::TextMuted.name(),
+                                     QStringLiteral("rgba(255, 255, 255, 9)"),
+                                     QStringLiteral("rgba(255, 255, 255, 14)"),
+                                     summary, 11),
+                            0, Qt::AlignVCenter);
+    }
+    titleRow->addStretch();
+    titleBlock->addLayout(titleRow);
+
     const QString descriptionText =
         project.value(QStringLiteral("description")).toString();
-    auto *descriptionLabel = mutedLabel(descriptionText, summary);
-    descriptionLabel->setWordWrap(true);
-    titleBlock->addWidget(descriptionLabel);
-    summaryTop->addLayout(titleBlock, 1);
-    summaryLayout->addLayout(summaryTop);
+    if (!descriptionText.isEmpty()) {
+        auto *descriptionLabel = Theme::label(descriptionText, 13, QFont::Normal,
+                                              Theme::TextSecondary, summary);
+        descriptionLabel->setWordWrap(true);
+        titleBlock->addWidget(descriptionLabel);
+    }
 
     QStringList loaders;
     for (const QJsonValue &category : project.value(QStringLiteral("categories")).toArray()) {
@@ -1779,32 +1942,48 @@ void DownloadModsPage::showProjectDetails(const QJsonObject &project)
             loaders.append(prettyLoader(value));
         }
     }
-    const QString loaderText = loaders.isEmpty()
-        ? QStringLiteral("项目未标注")
-        : loaders.join(QStringLiteral(" / "));
-    auto *metadata = new QHBoxLayout();
-    metadata->setContentsMargins(0, 0, 0, 0);
-    metadata->setSpacing(22);
+    auto *metaRow = new QHBoxLayout();
+    metaRow->setContentsMargins(0, 2, 0, 0);
+    metaRow->setSpacing(6);
+    metaRow->addWidget(makeChip(m_categoryName, Theme::Blue.name(),
+                                QStringLiteral("rgba(137, 168, 255, 20)"),
+                                QStringLiteral("rgba(137, 168, 255, 55)"),
+                                summary, 11));
     if (m_projectType == QStringLiteral("mod")) {
-        metadata->addWidget(metadataItem(QStringLiteral("加载器"), loaderText, summary));
+        if (loaders.isEmpty()) {
+            metaRow->addWidget(makeChip(QStringLiteral("加载器未标注"),
+                                        Theme::TextMuted.name(),
+                                        QStringLiteral("rgba(255, 255, 255, 9)"),
+                                        QStringLiteral("rgba(255, 255, 255, 14)"),
+                                        summary, 11));
+        } else {
+            for (const QString &loaderName : loaders) {
+                metaRow->addWidget(makeChip(loaderName, Theme::Accent.name(),
+                                            QStringLiteral("rgba(110, 231, 183, 20)"),
+                                            QStringLiteral("rgba(110, 231, 183, 55)"),
+                                            summary, 11));
+            }
+        }
     }
-    metadata->addWidget(metadataItem(
-        QStringLiteral("下载量"),
-        formattedDownloads(project.value(QStringLiteral("downloads")).toVariant().toLongLong()),
-        summary));
-    metadata->addWidget(metadataItem(
-        QStringLiteral("最近更新"),
-        formattedDateShort(project.value(QStringLiteral("date_modified")).toString()),
-        summary));
-    metadata->addStretch();
-    summaryLayout->addLayout(metadata);
+    const QString neutralFg = Theme::TextSecondary.name();
+    const QString neutralBg = QStringLiteral("rgba(255, 255, 255, 10)");
+    const QString neutralBorder = QStringLiteral("rgba(255, 255, 255, 16)");
+    metaRow->addWidget(makeChip(
+        QStringLiteral("%1 次下载").arg(formattedDownloads(
+            project.value(QStringLiteral("downloads")).toVariant().toLongLong())),
+        neutralFg, neutralBg, neutralBorder, summary, 11));
+    metaRow->addWidget(makeChip(
+        QStringLiteral("更新于 %1").arg(formattedDateShort(
+            project.value(QStringLiteral("date_modified")).toString())),
+        neutralFg, neutralBg, neutralBorder, summary, 11));
+    metaRow->addStretch();
+    titleBlock->addLayout(metaRow);
+    summaryTop->addLayout(titleBlock, 1);
 
-    auto *buttons = new QHBoxLayout();
-    buttons->setContentsMargins(0, 0, 0, 0);
-    buttons->setSpacing(8);
     auto *modrinthButton = new AccentButton(QStringLiteral("转到 Modrinth"),
                                              Icons::Type::External, summary);
     modrinthButton->setVariant(AccentButton::Variant::Secondary);
+    modrinthButton->setCompact(true);
     QString projectRoute = m_projectType;
     if (projectRoute == QStringLiteral("shader")) {
         projectRoute = QStringLiteral("shaders");
@@ -1819,9 +1998,8 @@ void DownloadModsPage::showProjectDetails(const QJsonObject &project)
         + (slug.isEmpty() ? projectId : slug);
     connect(modrinthButton, &QAbstractButton::clicked, dialog,
             [projectUrl]() { QDesktopServices::openUrl(QUrl(projectUrl)); });
-    buttons->addWidget(modrinthButton);
-    buttons->addStretch();
-    summaryLayout->addLayout(buttons);
+    summaryTop->addWidget(modrinthButton, 0, Qt::AlignTop);
+    summaryLayout->addLayout(summaryTop);
     root->addWidget(summary);
 
     const bool hasFilter =
@@ -1879,11 +2057,12 @@ void DownloadModsPage::showProjectDetails(const QJsonObject &project)
     root->addWidget(recommendationCard);
 
     auto *versionHeader = new QHBoxLayout();
-    versionHeader->setContentsMargins(0, 0, 0, 0);
+    versionHeader->setContentsMargins(2, 2, 2, 0);
     versionHeader->setSpacing(10);
-    versionHeader->addWidget(Theme::label(QStringLiteral("选择版本"), 15,
+    versionHeader->addWidget(Theme::label(QStringLiteral("选择版本"), 16,
                                           QFont::DemiBold, Theme::TextPrimary, dialog));
     versionHeader->addStretch();
+    versionHeader->addWidget(mutedLabel(QStringLiteral("点击版本即可下载或安装"), dialog));
     root->addLayout(versionHeader);
 
     auto *versionScroll = new QScrollArea(dialog);
