@@ -17,6 +17,8 @@
 #include <QWidget>
 #include <QVector>
 
+#include "network/RacingJsonRequest.h"
+
 class QLabel;
 class ModernComboBox;
 class QJsonObject;
@@ -53,7 +55,8 @@ private:
     void showEvent(QShowEvent *event) override;
     void searchProjects();
     void fetchSearchPage();
-    void handleSearchReply();
+    void cancelSearchRequest();
+    void handleSearchBody(const QByteArray &body);
     void showProjectDetails(const QJsonObject &project);
     void clearResults();
     bool startDownload(const QUrl &url,
@@ -85,7 +88,7 @@ private:
     QWidget *m_downloadPanel = nullptr;
     QNetworkAccessManager *m_network = nullptr;
     VersionManifestClient *m_manifestClient = nullptr;
-    QPointer<QNetworkReply> m_searchReply;
+    QPointer<RacingJsonRequest> m_searchRace;
     QPointer<DownloadTask> m_downloadTask;
     QPointer<ModpackInstaller> m_modpackInstaller;
     QPointer<QProgressDialog> m_modpackProgress;

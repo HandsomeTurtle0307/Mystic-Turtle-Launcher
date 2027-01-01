@@ -42,6 +42,8 @@ set(MYSTIC_TURTLE_SOURCES
     src/network/DownloadTask.h
     src/network/DownloadManager.cpp
     src/network/DownloadManager.h
+    src/network/RacingJsonRequest.cpp
+    src/network/RacingJsonRequest.h
     src/network/EasyTierProcess.cpp
     src/network/EasyTierProcess.h
     src/network/MojangMirror.cpp

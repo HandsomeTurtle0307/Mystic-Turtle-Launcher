@@ -16,6 +16,7 @@
 #include "Theme.h"
 #include "ModernInputs.h"
 #include "ModernSelectionDialog.h"
+#include "network/RacingJsonRequest.h"
 
 #include <QFileInfo>
 #include <QFrame>
@@ -570,7 +571,32 @@ void LoaderSetupView::requestJson(
     const QString &url,
     const std::function<void(const QJsonDocument &, const QString &)> &handler)
 {
-    QNetworkRequest request{QUrl(url)};
+    const QUrl requestUrl(url);
+    if (requestUrl.host().compare(QStringLiteral("api.modrinth.com"),
+                                  Qt::CaseInsensitive) == 0) {
+        auto *race = new RacingJsonRequest(
+            m_network, MultiSource::modrinthApiUrls(requestUrl), this);
+        connect(race, &RacingJsonRequest::succeeded, this,
+                [race, handler](const QByteArray &body, const QUrl &) {
+            race->deleteLater();
+            QJsonParseError parseError;
+            const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
+            if (parseError.error != QJsonParseError::NoError) {
+                handler(QJsonDocument(), QStringLiteral("JSON 解析失败"));
+                return;
+            }
+            handler(document, QString());
+        });
+        connect(race, &RacingJsonRequest::failed, this,
+                [race, handler](const QString &reason) {
+            race->deleteLater();
+            handler(QJsonDocument(), reason);
+        });
+        race->start();
+        return;
+    }
+
+    QNetworkRequest request{requestUrl};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MysticTurtle/2.0"));

@@ -17,6 +17,8 @@
 #include <QUrl>
 #include <QVector>
 
+#include "network/RacingJsonRequest.h"
+
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -42,8 +44,9 @@ Q_DECLARE_METATYPE(MinecraftVersionManifest);
 // "old_alpha") to the Chinese category used by the UI.
 QString versionCategory(const QString &type);
 
-// Fetches the complete Mojang version manifest, falling back to the
-// BMCLAPI mirror if the official endpoint is unavailable.
+// Fetches the complete Mojang version manifest from the official endpoint,
+// the BMCLAPI mirror, and any other configured source concurrently, using the
+// first valid response.
 class VersionManifestClient : public QObject
 {
     Q_OBJECT
@@ -59,12 +62,7 @@ signals:
     void failed(const QString &reason);
 
 private:
-    void requestManifest(bool useMirror);
-    void handleReply();
-
     QNetworkAccessManager *m_network = nullptr;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<RacingJsonRequest> m_race;
     bool m_fetching = false;
-    bool m_usingMirror = false;
-    bool m_fallbackTried = false;
 };

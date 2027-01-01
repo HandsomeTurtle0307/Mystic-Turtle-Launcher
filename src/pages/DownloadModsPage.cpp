@@ -60,6 +60,7 @@
 #include <QResizeEvent>
 #include <QVersionNumber>
 #include <QSettings>
+#include <QSharedPointer>
 #include <QSizePolicy>
 #include <QScrollArea>
 #include <QStandardPaths>
@@ -510,6 +511,36 @@ QString prettyLoader(const QString &loader)
     return loader;
 }
 
+QList<QUrl> iconSourceUrls(const QUrl &original)
+{
+    QList<QUrl> sources;
+    sources.append(original);
+    if (original.host().compare(QStringLiteral("cdn.modrinth.com"), Qt::CaseInsensitive) != 0) {
+        return sources;
+    }
+
+    const QString target = QStringLiteral("cdn.modrinth.com") + original.path()
+        + (original.hasQuery() ? QStringLiteral("?") + original.query(QUrl::FullyEncoded)
+                               : QString());
+
+    // wsrv.nl image proxy (Cloudflare-fronted, usually reachable when
+    // Modrinth's Fastly CDN is slow or blocked).
+    QUrl proxied(QStringLiteral("https://wsrv.nl/"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("url"), target);
+    query.addQueryItem(QStringLiteral("w"), QStringLiteral("192"));
+    query.addQueryItem(QStringLiteral("h"), QStringLiteral("192"));
+    query.addQueryItem(QStringLiteral("fit"), QStringLiteral("inside"));
+    query.addQueryItem(QStringLiteral("output"), QStringLiteral("png"));
+    proxied.setQuery(query);
+    sources.append(proxied);
+
+    // Additional public image proxies as fallbacks.
+    sources.append(QUrl(QStringLiteral("https://cdn.statically.io/img/") + target));
+    sources.append(QUrl(QStringLiteral("https://i0.wp.com/") + target));
+    return sources;
+}
+
 void setRemoteIcon(QNetworkAccessManager *network,
                    const QString &url,
                    QLabel *label,
@@ -518,34 +549,77 @@ void setRemoteIcon(QNetworkAccessManager *network,
     if (!network || url.isEmpty() || !label) {
         return;
     }
+    const QUrl original(url);
+    if (!original.isValid() || original.scheme().isEmpty()) {
+        return;
+    }
 
     auto *indicator = new LoadingIndicator(label, Theme::Accent);
     indicator->setFixedSize(20, 20);
     indicator->move((label->width() - indicator->width()) / 2,
                     (label->height() - indicator->height()) / 2);
-    QNetworkReply *reply = network->get(apiRequest(QUrl(url)));
-    if (!reply) {
-        indicator->hide();
-        return;
-    }
+
     const QPointer<QLabel> safeLabel(label);
     const QPointer<LoadingIndicator> safeIndicator(indicator);
-    QObject::connect(reply, &QNetworkReply::finished, network,
-                     [reply, safeLabel, safeIndicator, size]() {
-                reply->deleteLater();
-                if (safeIndicator) {
-                    safeIndicator->hide();
+
+    struct IconFetchState {
+        bool done = false;
+        int pending = 0;
+        QList<QPointer<QNetworkReply>> replies;
+    };
+    auto state = QSharedPointer<IconFetchState>::create();
+    const QList<QUrl> sources = iconSourceUrls(original);
+    state->pending = sources.size();
+
+    for (const QUrl &source : sources) {
+        QNetworkRequest request = apiRequest(source);
+        request.setTransferTimeout(8000);
+        QNetworkReply *reply = network->get(request);
+        if (!reply) {
+            --state->pending;
+            continue;
+        }
+        state->replies.append(reply);
+        QObject::connect(reply, &QNetworkReply::finished, network,
+                         [reply, state, safeLabel, safeIndicator, size]() {
+            reply->deleteLater();
+            if (state->done) {
+                return;
+            }
+            QImage image;
+            const bool ok = reply->error() == QNetworkReply::NoError
+                && image.loadFromData(reply->readAll());
+            if (!ok) {
+                --state->pending;
+                if (state->pending <= 0) {
+                    state->done = true;
+                    if (safeIndicator) {
+                        safeIndicator->hide();
+                    }
                 }
-                if (!safeLabel || reply->error() != QNetworkReply::NoError) {
-                    return;
+                return;
+            }
+            state->done = true;
+            if (safeIndicator) {
+                safeIndicator->hide();
+            }
+            for (const QPointer<QNetworkReply> &other : state->replies) {
+                if (other && other.data() != reply && other->isRunning()) {
+                    other->abort();
                 }
-                QImage image;
-                if (!image.loadFromData(reply->readAll())) {
-                    return;
-                }
+            }
+            if (safeLabel) {
                 safeLabel->setPixmap(QPixmap::fromImage(image).scaled(
                     size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    });
+            }
+        });
+    }
+    if (state->pending <= 0 && !state->done) {
+        state->done = true;
+        if (safeIndicator) {
+            safeIndicator->hide();
+        }
+    }
 }
 
 QLabel *mutedLabel(const QString &text, QWidget *parent)
@@ -576,7 +650,6 @@ void requestProjectVersions(const QString &projectId,
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("include_changelog"), QStringLiteral("false"));
     url.setQuery(query);
-    QNetworkReply *reply = network->get(apiRequest(url));
     auto *loadingRow = new QWidget(dialog);
     auto *loadingLayout = new QHBoxLayout(loadingRow);
     loadingLayout->setContentsMargins(0, 0, 0, 0);
@@ -603,35 +676,21 @@ void requestProjectVersions(const QString &projectId,
         QMessageBox::warning(dialog, QStringLiteral("%1详情加载失败").arg(categoryName),
                              message);
     };
-    if (!reply) {
-        fail(QStringLiteral("无法发起%1版本列表请求。").arg(categoryName));
-        return;
-    }
-
-    QObject::connect(reply, &QNetworkReply::finished, dialog,
-                     [reply, dialog, loadingRow, recommendationLayout, versionsLayout,
+    auto *race = new RacingJsonRequest(network, MultiSource::modrinthApiUrls(url), dialog);
+    QObject::connect(race, &RacingJsonRequest::failed, dialog,
+                     [race, fail, categoryName](const QString &reason) {
+        race->deleteLater();
+        fail(QStringLiteral("加载%1版本失败：%2").arg(categoryName, reason));
+    });
+    QObject::connect(race, &RacingJsonRequest::succeeded, dialog,
+                     [race, dialog, loadingRow, recommendationLayout, versionsLayout,
                       gameDirectory,
                       gameVersionOrder, preferredGameVersion, preferredLoader,
                       download, fail, categoryName, projectTitle,
-                      projectType]() {
-        reply->deleteLater();
-        if (reply->error() != QNetworkReply::NoError) {
-            fail(QStringLiteral("加载%1版本失败：%2")
-                     .arg(categoryName, reply->errorString()));
-            return;
-        }
-
-        const int statusCode =
-            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (statusCode < 200 || statusCode >= 300) {
-            fail(QStringLiteral("加载%1版本失败：HTTP %2")
-                     .arg(categoryName).arg(statusCode));
-            return;
-        }
-
+                      projectType](const QByteArray &body, const QUrl &) {
+        race->deleteLater();
         QJsonParseError parseError;
-        const QJsonDocument document =
-            QJsonDocument::fromJson(reply->readAll(), &parseError);
+        const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
         if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
             fail(QStringLiteral("Modrinth 返回了无效的%1版本数据。").arg(categoryName));
             return;
@@ -1184,6 +1243,7 @@ void requestProjectVersions(const QString &projectId,
         }
         versionsLayout->addStretch(1);
     });
+    race->start();
 }
 
 } // namespace
@@ -1459,12 +1519,7 @@ DownloadModsPage::DownloadModsPage(const QString &projectType,
     connect(m_loaderCombo, &ModernComboBox::currentIndexChanged, this,
             [invalidateResults](int) { invalidateResults(); });
     connect(resetButton, &QAbstractButton::clicked, this, [this]() {
-        if (m_searchReply) {
-            disconnect(m_searchReply, nullptr, this, nullptr);
-            m_searchReply->abort();
-            m_searchReply->deleteLater();
-            m_searchReply = nullptr;
-        }
+        cancelSearchRequest();
         clearResults();
         m_nameEdit->clear();
         m_gameVersionCombo->setCurrentText(QStringLiteral("全部"));
@@ -1606,14 +1661,18 @@ void DownloadModsPage::searchProjects()
     fetchSearchPage();
 }
 
+void DownloadModsPage::cancelSearchRequest()
+{
+    if (m_searchRace) {
+        m_searchRace->abort();
+        m_searchRace->deleteLater();
+        m_searchRace = nullptr;
+    }
+}
+
 void DownloadModsPage::fetchSearchPage()
 {
-    if (m_searchReply) {
-        disconnect(m_searchReply, nullptr, this, nullptr);
-        m_searchReply->abort();
-        m_searchReply->deleteLater();
-        m_searchReply = nullptr;
-    }
+    cancelSearchRequest();
 
     m_previousPageButton->setEnabled(false);
     m_nextPageButton->setEnabled(false);
@@ -1649,16 +1708,6 @@ void DownloadModsPage::fetchSearchPage()
     query.addQueryItem(QStringLiteral("index"), QStringLiteral("relevance"));
     url.setQuery(query);
 
-    QNetworkReply *reply = m_network->get(apiRequest(url));
-    if (!reply) {
-        clearResults();
-        m_resultsLayout->addStretch(1);
-        const QString message = QStringLiteral("无法发起 Modrinth 搜索请求。");
-        setSearchStatus(message);
-        QMessageBox::warning(this, QStringLiteral("%1搜索失败").arg(m_categoryName), message);
-        return;
-    }
-    m_searchReply = reply;
     m_countLabel->clear();
     clearResults();
     m_resultsLayout->addStretch(1);
@@ -1666,19 +1715,36 @@ void DownloadModsPage::fetchSearchPage()
     m_resultsLayout->addStretch(1);
     m_loadingWidget->show();
     setSearchStatus(QStringLiteral("正在加载第 %1 页…").arg(m_currentPage + 1));
-    connect(reply, &QNetworkReply::finished,
-            this, &DownloadModsPage::handleSearchReply);
+
+    auto *race = new RacingJsonRequest(m_network, MultiSource::modrinthApiUrls(url), this);
+    m_searchRace = race;
+    connect(race, &RacingJsonRequest::succeeded, this,
+            [this, race](const QByteArray &body, const QUrl &) {
+        if (race != m_searchRace) {
+            return;
+        }
+        m_searchRace = nullptr;
+        race->deleteLater();
+        handleSearchBody(body);
+    });
+    connect(race, &RacingJsonRequest::failed, this,
+            [this, race](const QString &reason) {
+        if (race != m_searchRace) {
+            return;
+        }
+        m_searchRace = nullptr;
+        race->deleteLater();
+        const QString message = QStringLiteral("搜索失败：%1").arg(reason);
+        clearResults();
+        m_resultsLayout->addStretch(1);
+        setSearchStatus(message);
+        QMessageBox::warning(this, QStringLiteral("%1搜索失败").arg(m_categoryName), message);
+    });
+    race->start();
 }
 
-void DownloadModsPage::handleSearchReply()
+void DownloadModsPage::handleSearchBody(const QByteArray &body)
 {
-    QNetworkReply *reply = qobject_cast<QNetworkReply *>(sender());
-    if (!reply || reply != m_searchReply) {
-        return;
-    }
-    m_searchReply = nullptr;
-    reply->deleteLater();
-
     const auto showFailure = [this](const QString &message) {
         clearResults();
         m_resultsLayout->addStretch(1);
@@ -1686,20 +1752,8 @@ void DownloadModsPage::handleSearchReply()
         QMessageBox::warning(this, QStringLiteral("%1搜索失败").arg(m_categoryName), message);
     };
 
-    if (reply->error() != QNetworkReply::NoError) {
-        showFailure(QStringLiteral("搜索失败：%1").arg(reply->errorString()));
-        return;
-    }
-    const int status =
-        reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (status < 200 || status >= 300) {
-        showFailure(QStringLiteral("搜索失败：Modrinth 返回 HTTP %1").arg(status));
-        return;
-    }
-
     QJsonParseError parseError;
-    const QJsonDocument document =
-        QJsonDocument::fromJson(reply->readAll(), &parseError);
+    const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         showFailure(QStringLiteral("搜索失败：Modrinth 返回了无效数据。"));
         return;
