@@ -366,8 +366,7 @@ cmake --build build-mingw --parallel
 .\build-mingw\Mystic-Turtle-Launcher.exe
 ```
 
-如果直接双击运行，需要先让 Qt 动态库可被找到；可在 Qt 命令行环境中运行，
-或对可执行文件执行 `windeployqt`。
+构建后会自动执行 `windeployqt` 将 Qt 运行库与平台插件部署到可执行文件目录；使用 MinGW 构建时，`libstdc++-6.dll`、`libgcc_s_seh-1.dll` 和 `libwinpthread-1.dll` 也会被复制到该目录。因此从 Qt Creator 运行或直接双击都不需要额外配置 `PATH`，也不会加载到其他版本的 Qt DLL。发布时若要分发给其他机器，仍建议在干净的 Qt 命令行环境中再执行一次 `windeployqt` 检查依赖是否完整。
 
 ## 目录结构
 

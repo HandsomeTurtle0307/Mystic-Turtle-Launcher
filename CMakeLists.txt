@@ -206,6 +206,36 @@ if(WIN32)
     target_link_libraries(Mystic-Turtle-Launcher PRIVATE dwmapi shell32)
 endif()
 
+if(MINGW)
+    # 复制 MinGW 运行时 DLL 到输出目录，避免直接从 Qt Creator 或资源管理器启动时
+    # 因 PATH 缺少编译器 bin 目录而报找不到 libstdc++-6.dll / libgcc_s_seh-1.dll。
+    get_filename_component(MYSTIC_TURTLE_MINGW_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    foreach(runtime_dll libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll)
+        if(EXISTS "${MYSTIC_TURTLE_MINGW_BIN}/${runtime_dll}")
+            add_custom_command(TARGET Mystic-Turtle-Launcher POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MYSTIC_TURTLE_MINGW_BIN}/${runtime_dll}"
+                    "$<TARGET_FILE_DIR:Mystic-Turtle-Launcher>/${runtime_dll}"
+            )
+        endif()
+    endforeach()
+endif()
+
+if(WIN32 AND TARGET Qt6::windeployqt)
+    # 把 Qt 运行时与平台插件部署到输出目录，避免 Qt Creator 运行环境未包含 Qt bin
+    # 或加载到其他版本的 Qt DLL 导致入口点缺失。
+    add_custom_command(TARGET Mystic-Turtle-Launcher POST_BUILD
+        COMMAND $<TARGET_FILE:Qt6::windeployqt>
+            --no-translations
+            --no-compiler-runtime
+            --no-system-d3d-compiler
+            --no-opengl-sw
+            "$<TARGET_FILE:Mystic-Turtle-Launcher>"
+        COMMENT "Deploying Qt runtime next to Mystic-Turtle-Launcher"
+        VERBATIM
+    )
+endif()
+
 if(MSVC)
     target_compile_options(Mystic-Turtle-Launcher PRIVATE /utf-8 /W3)
 else()
