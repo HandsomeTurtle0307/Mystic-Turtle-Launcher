@@ -20,6 +20,7 @@ class AnimatedStackedWidget;
 class AnimePortraitWidget;
 class HomeNewsWidget;
 class HomeStatusWidget;
+class HomeWidgetBoard;
 class QLabel;
 class QStackedWidget;
 class TurtleAnimationWidget;
@@ -73,6 +74,7 @@ private:
     QStackedWidget *m_newsStack = nullptr;
     HomeNewsWidget *m_newsWidget = nullptr;
     HomeStatusWidget *m_statusWidget = nullptr;
+    HomeWidgetBoard *m_widgetBoard = nullptr;
     QWidget *m_blankNewsPage = nullptr;
     TurtleAnimationWidget *m_turtleAnimation = nullptr;
     AnimePortraitWidget *m_animePortrait = nullptr;

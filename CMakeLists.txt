@@ -118,6 +118,8 @@ set(MYSTIC_TURTLE_SOURCES
     src/pages/HomeNewsWidget.h
     src/pages/HomeStatusWidget.cpp
     src/pages/HomeStatusWidget.h
+    src/pages/HomeWidgetBoard.cpp
+    src/pages/HomeWidgetBoard.h
     src/pages/VersionSelectPage.cpp
     src/pages/VersionSelectPage.h
     src/pages/LoaderSetupView.cpp

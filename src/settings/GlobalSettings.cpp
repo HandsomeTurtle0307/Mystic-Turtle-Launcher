@@ -261,7 +261,8 @@ GlobalSettings GlobalSettings::fromJson(const QJsonObject &object)
     }
     if (homepageMode == QStringLiteral("blank")
         || homepageMode == QStringLiteral("news")
-        || homepageMode == QStringLiteral("status")) {
+        || homepageMode == QStringLiteral("status")
+        || homepageMode == QStringLiteral("widgets")) {
         settings.homepage.mode = homepageMode;
     }
     settings.homepage.blankAnimation =

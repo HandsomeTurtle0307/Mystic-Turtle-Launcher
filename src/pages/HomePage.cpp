@@ -15,6 +15,7 @@
 #include "CardWidget.h"
 #include "HomeNewsWidget.h"
 #include "HomeStatusWidget.h"
+#include "HomeWidgetBoard.h"
 #include "IconFactory.h"
 #include "LocalVersionScanner.h"
 #include "MinecraftPaths.h"
@@ -283,6 +284,9 @@ HomePage::HomePage(QWidget *parent)
 
     m_newsWidget = new HomeNewsWidget(m_newsStack);
     m_statusWidget = new HomeStatusWidget(m_newsStack);
+    m_widgetBoard = new HomeWidgetBoard(m_newsStack);
+    connect(m_widgetBoard, &HomeWidgetBoard::notifyRequested,
+            this, &HomePage::notifyRequested);
 
     m_blankNewsPage = new QWidget(m_newsStack);
     m_blankNewsPage->setAttribute(Qt::WA_NoSystemBackground);
@@ -300,6 +304,7 @@ HomePage::HomePage(QWidget *parent)
     m_newsStack->addWidget(m_newsWidget);
     m_newsStack->addWidget(m_statusWidget);
     m_newsStack->addWidget(m_blankNewsPage);
+    m_newsStack->addWidget(m_widgetBoard);
     newsLayout->addWidget(m_newsStack, 1);
 
     overviewLayout->addWidget(newsCard, 5);
@@ -567,6 +572,11 @@ void HomePage::updateSelectedVersionUi()
     if (m_versionPage) {
         m_versionPage->setSelectedIndex(m_selectedVersionIndex);
     }
+    if (m_widgetBoard) {
+        m_widgetBoard->setGameContext(m_gameDirectory,
+                                      hasVersion ? displayVersionName(version)
+                                                 : QString());
+    }
 }
 
 void HomePage::refreshHomepageContent()
@@ -612,6 +622,12 @@ void HomePage::refreshHomepageContent()
     }
     if (mode == QStringLiteral("status")) {
         m_newsStack->setCurrentWidget(m_statusWidget);
+    } else if (mode == QStringLiteral("widgets")) {
+        const VersionInfo version = selectedVersion();
+        m_widgetBoard->setGameContext(m_gameDirectory,
+                                      displayVersionName(version));
+        m_newsStack->setCurrentWidget(m_widgetBoard);
+        m_widgetBoard->refreshNow();
     } else {
         m_newsStack->setCurrentWidget(m_newsWidget);
     }

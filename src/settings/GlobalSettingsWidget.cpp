@@ -448,19 +448,24 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
     m_homepageBlank = new QRadioButton(QStringLiteral("空白"), modeControl);
     m_homepageNews = new QRadioButton(QStringLiteral("资讯页"), modeControl);
     m_homepageStatus = new QRadioButton(QStringLiteral("状态页"), modeControl);
+    m_homepageWidgets = new QRadioButton(QStringLiteral("小组件"), modeControl);
     m_homepageGroup = new QButtonGroup(modeControl);
     m_homepageGroup->addButton(m_homepageBlank, 0);
     m_homepageGroup->addButton(m_homepageNews, 1);
     m_homepageGroup->addButton(m_homepageStatus, 2);
+    m_homepageGroup->addButton(m_homepageWidgets, 3);
     modeLayout->addWidget(m_homepageBlank);
     modeLayout->addWidget(m_homepageNews);
     modeLayout->addWidget(m_homepageStatus);
+    modeLayout->addWidget(m_homepageWidgets);
     modeLayout->addStretch();
 
     if (m_settings.homepage.mode == QStringLiteral("blank")) {
         m_homepageBlank->setChecked(true);
     } else if (m_settings.homepage.mode == QStringLiteral("status")) {
         m_homepageStatus->setChecked(true);
+    } else if (m_settings.homepage.mode == QStringLiteral("widgets")) {
+        m_homepageWidgets->setChecked(true);
     } else {
         m_homepageNews->setChecked(true);
     }
@@ -602,6 +607,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
         }
         m_settings.homepage.mode = id == 0 ? QStringLiteral("blank")
             : id == 2 ? QStringLiteral("status")
+            : id == 3 ? QStringLiteral("widgets")
                       : QStringLiteral("news");
         m_blankHomepageAnimation->setEnabled(id == 0);
         m_blankHomepageStyle->setEnabled(id == 0);
@@ -615,7 +621,7 @@ QWidget *GlobalSettingsWidget::buildHomepageCard(QWidget *parent)
 
     layout->addWidget(settingRow(
         Icons::Type::Grid, QStringLiteral("主页模式"),
-        QStringLiteral("空白、资讯页或状态页，全部使用本地 UI 渲染。"),
+        QStringLiteral("空白、资讯页、状态页或小组件，全部使用本地 UI 渲染。"),
         modeControl, card));
     layout->addSpacing(10);
     layout->addWidget(m_blankHomepageAnimation);

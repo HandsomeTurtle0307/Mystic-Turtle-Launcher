@@ -41,7 +41,7 @@ struct GlobalSettings
 
     struct HomepageOptions
     {
-        // blank / news / status
+        // blank / news / status / widgets
         QString mode = QStringLiteral("news");
         bool blankAnimation = true;
         // turtle / live2d-<portrait>

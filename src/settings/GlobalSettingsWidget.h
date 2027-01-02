@@ -78,6 +78,7 @@ private:
     QRadioButton *m_homepageBlank = nullptr;
     QRadioButton *m_homepageNews = nullptr;
     QRadioButton *m_homepageStatus = nullptr;
+    QRadioButton *m_homepageWidgets = nullptr;
     QCheckBox *m_blankHomepageAnimation = nullptr;
     ModernComboBox *m_blankHomepageStyle = nullptr;
 
