@@ -205,7 +205,7 @@ if(WIN32)
         NOMINMAX
         WIN32_LEAN_AND_MEAN
     )
-    target_link_libraries(Mystic-Turtle-Launcher PRIVATE dwmapi shell32)
+    target_link_libraries(Mystic-Turtle-Launcher PRIVATE dwmapi shell32 iphlpapi)
 endif()
 
 if(MINGW)

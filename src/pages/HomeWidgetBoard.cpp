@@ -23,6 +23,7 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QDirIterator>
 #include <QEnterEvent>
 #include <QEvent>
@@ -49,6 +50,10 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPainter>
+#include <QPlainTextEdit>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStorageInfo>
 #include <QPainterPath>
 #include <QPointer>
 #include <QPushButton>
@@ -68,6 +73,10 @@
 
 #ifdef Q_OS_WIN
 #include <QSettings>
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
 #include <windows.h>
 #endif
 
@@ -103,11 +112,20 @@ const QVector<WidgetTypeInfo> &widgetTypes()
         {"memory", "内存占用", "已用内存与物理内存总量", "系统", Icons::Type::Memory, 3, 2, 3},
         {"swap", "交换空间", "已用交换空间（提交内存）占比", "系统", Icons::Type::Boxes, 3, 2, 3},
         {"cpuFreq", "CPU 频率", "处理器基础频率与线程数", "系统", Icons::Type::Sparkles, 3, 2, 3},
+        {"netSpeed", "网络速率", "实时下载与上传速度", "系统", Icons::Type::Download, 3, 2, 3},
+        {"disk", "磁盘占用", "系统盘已用空间与总量", "系统", Icons::Type::Boxes, 3, 2, 3},
+        {"uptime", "运行时间", "系统开机时长与开机时间", "系统", Icons::Type::Clock, 3, 2, 3},
+        {"power", "电源状态", "电池电量与供电方式", "系统", Icons::Type::Sparkles, 3, 2, 3},
+        {"ping", "网络延迟", "到 223.5.5.5 的实时延迟", "系统", Icons::Type::Refresh, 3, 2, 3},
         {"clock", "时钟", "当前时间、日期与星期", "日常", Icons::Type::Clock, 4, 2, 4},
         {"weather", "天气", "按手动选择的城市显示当前天气", "日常", Icons::Type::Sun, 4, 2, 4},
         {"timer", "计时器", "自定义时长的倒计时与正计时", "日常", Icons::Type::Clock, 4, 2, 4},
+        {"yearProgress", "年度进度", "今年已经过去的比例与天数", "日常", Icons::Type::Sparkles, 3, 2, 3},
+        {"countdownDays", "倒数日", "目标日期的剩余或已过天数", "日常", Icons::Type::Clock, 4, 2, 4},
+        {"notes", "便签", "随手记录一段文字，自动保存", "日常", Icons::Type::Image, 4, 3, 4},
         {"saveSize", "存档大小", "saves 目录占用与存档数量", "游戏", Icons::Type::Folder, 3, 2, 3},
         {"saveAge", "存档存活", "最早存档已存在的天数", "游戏", Icons::Type::Clock, 3, 2, 3},
+        {"latestSave", "最近存档", "最近修改过的存档与时间", "游戏", Icons::Type::Folder, 3, 2, 3},
         {"junkSize", "游戏垃圾", "logs 与 crash-reports 占用", "游戏", Icons::Type::Package, 3, 2, 3},
     };
     return types;
@@ -165,6 +183,58 @@ QString formatBytes(quint64 bytes)
 QString formatGigabytes(quint64 bytes)
 {
     return QStringLiteral("%1 GB").arg(double(bytes) / (1024.0 * 1024.0 * 1024.0), 0, 'f', 1);
+}
+
+QString formatByteRate(double bytesPerSecond)
+{
+    if (bytesPerSecond < 0.0) {
+        return QStringLiteral("—");
+    }
+    static const char *units[] = {"B/s", "KB/s", "MB/s", "GB/s"};
+    double value = bytesPerSecond;
+    int unit = 0;
+    while (value >= 1024.0 && unit < 3) {
+        value /= 1024.0;
+        ++unit;
+    }
+    if (unit == 0) {
+        return QStringLiteral("%1 B/s").arg(qRound(value));
+    }
+    return QStringLiteral("%1 %2").arg(value, 0, 'f', value >= 100.0 ? 0 : 1)
+        .arg(QString::fromLatin1(units[unit]));
+}
+
+QString formatUptime(qint64 seconds)
+{
+    seconds = qMax<qint64>(0, seconds);
+    const qint64 days = seconds / 86400;
+    const qint64 hours = (seconds % 86400) / 3600;
+    const qint64 minutes = (seconds % 3600) / 60;
+    if (days > 0) {
+        return QStringLiteral("%1 天 %2 小时").arg(days).arg(hours);
+    }
+    if (hours > 0) {
+        return QStringLiteral("%1 小时 %2 分").arg(hours).arg(minutes);
+    }
+    return QStringLiteral("%1 分钟").arg(minutes);
+}
+
+QString formatRelativeMs(qint64 pastMs, qint64 nowMs)
+{
+    if (pastMs <= 0) {
+        return QStringLiteral("—");
+    }
+    const qint64 seconds = qMax<qint64>(0, (nowMs - pastMs) / 1000);
+    if (seconds < 60) {
+        return QStringLiteral("刚刚");
+    }
+    if (seconds < 3600) {
+        return QStringLiteral("%1 分钟前").arg(seconds / 60);
+    }
+    if (seconds < 86400) {
+        return QStringLiteral("%1 小时前").arg(seconds / 3600);
+    }
+    return QStringLiteral("%1 天前").arg(seconds / 86400);
 }
 
 QString shortWorldName(const QString &name)
@@ -291,16 +361,31 @@ QString layoutFilePath()
     return QDir(directory).filePath(QStringLiteral("home-widgets.json"));
 }
 
-quint64 directoryBytes(const QString &path)
+struct DirectoryUsage {
+    quint64 bytes = 0;
+    qint64 latestMs = 0;
+};
+
+DirectoryUsage scanDirectoryUsage(const QString &path)
 {
-    quint64 total = 0;
+    DirectoryUsage usage;
     QDirIterator it(path, QDir::Files | QDir::Hidden | QDir::System,
                     QDirIterator::Subdirectories);
     while (it.hasNext()) {
         it.next();
-        total += quint64(qMax<qint64>(0, it.fileInfo().size()));
+        const QFileInfo info = it.fileInfo();
+        usage.bytes += quint64(qMax<qint64>(0, info.size()));
+        const qint64 modified = info.lastModified().toMSecsSinceEpoch();
+        if (modified > usage.latestMs) {
+            usage.latestMs = modified;
+        }
     }
-    return total;
+    return usage;
+}
+
+quint64 directoryBytes(const QString &path)
+{
+    return scanDirectoryUsage(path).bytes;
 }
 
 struct GameStats {
@@ -308,6 +393,8 @@ struct GameStats {
     int savesCount = 0;
     qint64 oldestMs = 0;
     QString oldestWorld;
+    qint64 latestMs = 0;
+    QString latestWorld;
     quint64 junkBytes = 0;
 };
 
@@ -322,7 +409,8 @@ GameStats scanGameStats(const QString &gameDirectory)
             QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
         for (const QFileInfo &world : worlds) {
             ++stats.savesCount;
-            stats.savesBytes += directoryBytes(world.absoluteFilePath());
+            const DirectoryUsage usage = scanDirectoryUsage(world.absoluteFilePath());
+            stats.savesBytes += usage.bytes;
             QDateTime born = world.birthTime();
             if (!born.isValid()) {
                 born = world.lastModified();
@@ -330,6 +418,15 @@ GameStats scanGameStats(const QString &gameDirectory)
             if (born.isValid() && (!earliest.isValid() || born < earliest)) {
                 earliest = born;
                 stats.oldestWorld = world.fileName();
+            }
+            qint64 latest = usage.latestMs;
+            const qint64 dirModified = world.lastModified().toMSecsSinceEpoch();
+            if (dirModified > latest) {
+                latest = dirModified;
+            }
+            if (latest > stats.latestMs) {
+                stats.latestMs = latest;
+                stats.latestWorld = world.fileName();
             }
         }
         if (earliest.isValid()) {
@@ -428,7 +525,7 @@ public:
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
         auto *outer = new QVBoxLayout(this);
-        outer->setContentsMargins(12, 8, 10, 10);
+        outer->setContentsMargins(12, 8, 12, 12);
         outer->setSpacing(0);
 
         auto *header = new QHBoxLayout();
@@ -481,6 +578,7 @@ public:
     QLabel *detailLabel = nullptr;
     MeterBar *meter = nullptr;
     QPushButton *actionButton = nullptr;
+    QPlainTextEdit *notesEdit = nullptr;
     QVector<QPushButton *> scaledButtons;
     int valueBasePx = 24;
     int subBasePx = 12;
@@ -531,6 +629,11 @@ public:
             QFont font = actionButton->font();
             font.setPixelSize(qBound(10, qRound(11 * scale), 14));
             actionButton->setFont(font);
+        }
+        if (notesEdit) {
+            QFont font = notesEdit->font();
+            font.setPixelSize(qBound(11, qRound(12 * scale), 17));
+            notesEdit->setFont(font);
         }
     }
 
@@ -1037,6 +1140,110 @@ private:
     int m_seconds = 1500;
 };
 
+class CountdownDialog : public BoardDialog
+{
+public:
+    CountdownDialog(QWidget *parent, const QString &initialTitle,
+                    const QDate &initialDate)
+        : BoardDialog(parent, QStringLiteral("设置倒数日"),
+                      QStringLiteral("填写事件名称和目标日期，卡片会显示距今天数。"),
+                      400, 300)
+    {
+        auto *titleRow = new QHBoxLayout();
+        titleRow->setContentsMargins(0, 0, 0, 0);
+        titleRow->setSpacing(8);
+        titleRow->addWidget(Theme::label(QStringLiteral("名称"), 13, QFont::DemiBold,
+                                         Theme::TextSecondary, m_card));
+        m_title = new ModernLineEdit(m_card);
+        m_title->setPlaceholderText(QStringLiteral("例如 期末考试"));
+        m_title->setText(initialTitle);
+        m_title->setFixedHeight(38);
+        m_title->setClearButtonEnabled(true);
+        titleRow->addWidget(m_title, 1);
+        contentLayout->addLayout(titleRow);
+
+        auto *dateRow = new QHBoxLayout();
+        dateRow->setContentsMargins(0, 0, 0, 0);
+        dateRow->setSpacing(8);
+        dateRow->addWidget(Theme::label(QStringLiteral("日期"), 13, QFont::DemiBold,
+                                        Theme::TextSecondary, m_card));
+        m_date = new ModernLineEdit(m_card);
+        m_date->setPlaceholderText(QStringLiteral("2027-12-31"));
+        m_date->setText(initialDate.isValid() ? initialDate.toString(QStringLiteral("yyyy-MM-dd"))
+                                              : QString());
+        m_date->setFixedHeight(38);
+        m_date->setClearButtonEnabled(true);
+        dateRow->addWidget(m_date, 1);
+        contentLayout->addLayout(dateRow);
+
+        auto *hint = Theme::label(
+            QStringLiteral("日期格式：年-月-日，例如 2027-12-31。"),
+            12, QFont::Normal, Theme::TextMuted, m_card);
+        contentLayout->addWidget(hint);
+
+        m_error = Theme::label(QString(), 12, QFont::Normal, Theme::Danger, m_card);
+        contentLayout->addWidget(m_error);
+        contentLayout->addStretch(1);
+
+        auto *buttons = new QHBoxLayout();
+        buttons->setContentsMargins(0, 0, 0, 0);
+        buttons->setSpacing(8);
+        buttons->addStretch(1);
+        auto *cancelButton = new AccentButton(QStringLiteral("取消"),
+                                              Icons::Type::Close, m_card);
+        cancelButton->setVariant(AccentButton::Variant::Ghost);
+        cancelButton->setCompact(true);
+        connect(cancelButton, &QAbstractButton::clicked, this, &QDialog::reject);
+        buttons->addWidget(cancelButton);
+        auto *confirmButton = new AccentButton(QStringLiteral("确定"),
+                                               Icons::Type::Check, m_card);
+        confirmButton->setVariant(AccentButton::Variant::Primary);
+        confirmButton->setCompact(true);
+        buttons->addWidget(confirmButton);
+        contentLayout->addLayout(buttons);
+
+        connect(confirmButton, &QAbstractButton::clicked, this,
+                [this]() { tryAccept(); });
+        connect(m_title, &QLineEdit::returnPressed, this,
+                [this]() { tryAccept(); });
+        connect(m_date, &QLineEdit::returnPressed, this,
+                [this]() { tryAccept(); });
+        QTimer::singleShot(0, m_title, [this]() {
+            if (m_title->text().isEmpty()) {
+                m_title->setFocus();
+            } else {
+                m_date->setFocus();
+                m_date->selectAll();
+            }
+        });
+    }
+
+    QString title() const { return m_titleText; }
+    QDate date() const { return m_dateValue; }
+
+private:
+    void tryAccept()
+    {
+        QString text = m_date->text().trimmed();
+        text.replace(QLatin1Char('/'), QLatin1Char('-'));
+        text.replace(QLatin1Char('.'), QLatin1Char('-'));
+        const QDate date = QDate::fromString(text, QStringLiteral("yyyy-MM-dd"));
+        if (!date.isValid()) {
+            m_error->setText(QStringLiteral("日期格式不正确，请输入 2027-12-31 这样的日期。"));
+            return;
+        }
+        m_titleText = m_title->text().trimmed();
+        m_dateValue = date;
+        accept();
+    }
+
+    ModernLineEdit *m_title = nullptr;
+    ModernLineEdit *m_date = nullptr;
+    QLabel *m_error = nullptr;
+    QString m_titleText;
+    QDate m_dateValue;
+};
+
 using NotifyFn = std::function<void(const QString &)>;
 
 } // namespace
@@ -1056,6 +1263,8 @@ struct HomeWidgetBoard::Private : public QObject
     QTimer *tickTimer = nullptr;
     QTimer *weatherTimer = nullptr;
     QTimer *gameTimer = nullptr;
+    QTimer *pingTimer = nullptr;
+    QTimer *saveDebounce = nullptr;
     QNetworkAccessManager *network = nullptr;
     QHash<WidgetCard *, QPointer<QNetworkReply>> weatherReplies;
     QHash<WidgetCard *, qint64> weatherUpdatedAt;
@@ -1075,6 +1284,24 @@ struct HomeWidgetBoard::Private : public QObject
     quint64 swapUsed = 0;
     quint64 swapTotal = 0;
     double cpuFreqGhz = -1.0;
+
+    QElapsedTimer netClock;
+    quint64 netPrevIn = 0;
+    quint64 netPrevOut = 0;
+    bool hasNetPrev = false;
+    double netInRate = -1.0;
+    double netOutRate = -1.0;
+    qint64 uptimeSeconds = 0;
+    bool hasBattery = false;
+    bool acOnline = false;
+    bool batteryCharging = false;
+    int batteryPercent = -1;
+    double diskPercent = -1.0;
+    quint64 diskUsed = 0;
+    quint64 diskTotal = 0;
+    QString diskName;
+    bool pingInProgress = false;
+    int pingMs = -1;
 
     WidgetCard *activeCard = nullptr;
     bool dragMode = false;
@@ -1107,6 +1334,12 @@ struct HomeWidgetBoard::Private : public QObject
     void setTimerMode(WidgetCard *card, bool countUp);
     void openTimerSettings(WidgetCard *card);
     void updateTimerCard(WidgetCard *card);
+    void openCountdownSettings(WidgetCard *card);
+    void updateCountdownCard(WidgetCard *card);
+    void updateYearProgressCard(WidgetCard *card);
+    void refreshPing();
+    void applyPingResult(int milliseconds);
+    void scheduleSave();
     void refreshSystemSnapshot();
     void updateSystemCards();
     void refreshGameStats();
@@ -1159,6 +1392,15 @@ void HomeWidgetBoard::Private::init()
             refreshGameStats();
         }
     });
+
+    pingTimer = new QTimer(q);
+    pingTimer->setInterval(10 * 1000);
+    QObject::connect(pingTimer, &QTimer::timeout, q, [this]() { refreshPing(); });
+
+    saveDebounce = new QTimer(q);
+    saveDebounce->setSingleShot(true);
+    saveDebounce->setInterval(700);
+    QObject::connect(saveDebounce, &QTimer::timeout, q, [this]() { saveLayout(); });
 
     loadLayout();
     tick();
@@ -1289,6 +1531,103 @@ void HomeWidgetBoard::Private::setupCard(WidgetCard *card)
         return;
     }
 
+    if (card->type == QStringLiteral("netSpeed")) {
+        addValue(18, false);
+        addSub();
+        body->addStretch(1);
+        return;
+    }
+
+    if (card->type == QStringLiteral("disk")) {
+        addValue(24, false);
+        addSub();
+        body->addStretch(1);
+        card->meter = new MeterBar(card);
+        card->meter->setColor(card->accent);
+        body->addWidget(card->meter);
+        return;
+    }
+
+    if (card->type == QStringLiteral("uptime")) {
+        addValue(20, false);
+        addSub();
+        body->addStretch(1);
+        return;
+    }
+
+    if (card->type == QStringLiteral("power")) {
+        addValue(20, false);
+        addSub();
+        body->addStretch(1);
+        card->meter = new MeterBar(card);
+        card->meter->setColor(card->accent);
+        body->addWidget(card->meter);
+        return;
+    }
+
+    if (card->type == QStringLiteral("ping")) {
+        addValue(23, true);
+        addSub();
+        body->addStretch(1);
+        return;
+    }
+
+    if (card->type == QStringLiteral("yearProgress")) {
+        addValue(24, false);
+        addSub();
+        body->addStretch(1);
+        card->meter = new MeterBar(card);
+        card->meter->setColor(card->accent);
+        body->addWidget(card->meter);
+        return;
+    }
+
+    if (card->type == QStringLiteral("countdownDays")) {
+        addValue(24, false);
+        addSub();
+        body->addStretch(1);
+        auto *button = new QPushButton(card);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setFixedHeight(20);
+        button->setFont(Theme::font(11));
+        button->setStyleSheet(QStringLiteral(
+            "QPushButton { background: transparent; border: none; padding: 0;"
+            " color: #8FA8FF; text-align: left; }"
+            "QPushButton:hover { color: #B9CBFF; }"));
+        card->actionButton = button;
+        body->addWidget(button, 0, Qt::AlignLeft);
+        QObject::connect(button, &QPushButton::clicked, q,
+                         [this, card]() { openCountdownSettings(card); });
+        updateCountdownCard(card);
+        return;
+    }
+
+    if (card->type == QStringLiteral("notes")) {
+        auto *edit = new QPlainTextEdit(card);
+        edit->setFrameShape(QFrame::NoFrame);
+        edit->setStyleSheet(QStringLiteral(
+            "QPlainTextEdit { background: transparent; border: none; padding: 0;"
+            " color: #A4B1B9; selection-background-color: rgba(110, 231, 183, 60); }"
+            "QScrollBar:vertical { width: 5px; background: transparent; margin: 0; }"
+            "QScrollBar::handle:vertical { background: rgba(255, 255, 255, 26);"
+            " border-radius: 2px; min-height: 16px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"));
+        edit->setFont(Theme::font(12));
+        edit->setPlaceholderText(QStringLiteral("写点什么…内容会自动保存"));
+        edit->setPlainText(card->config.value(QStringLiteral("text")).toString());
+        card->notesEdit = edit;
+        body->addWidget(edit, 1);
+        QObject::connect(edit, &QPlainTextEdit::textChanged, q, [this, card]() {
+            if (card->notesEdit) {
+                card->config.insert(QStringLiteral("text"),
+                                    card->notesEdit->toPlainText());
+                scheduleSave();
+            }
+        });
+        return;
+    }
+
     if (card->type == QStringLiteral("clock")) {
         body->addStretch(1);
         addValue(26, true);
@@ -1391,9 +1730,9 @@ void HomeWidgetBoard::Private::setupCard(WidgetCard *card)
     addSub();
     body->addStretch(1);
     card->valueLabel->setText(QStringLiteral("—"));
-    if (card->type == QStringLiteral("saveSize")) {
-        card->subLabel->setText(QStringLiteral("正在扫描…"));
-    } else if (card->type == QStringLiteral("saveAge")) {
+    if (card->type == QStringLiteral("saveSize")
+        || card->type == QStringLiteral("saveAge")
+        || card->type == QStringLiteral("latestSave")) {
         card->subLabel->setText(QStringLiteral("正在扫描…"));
     } else {
         card->subLabel->setText(QStringLiteral("logs / crash-reports"));
@@ -1496,6 +1835,164 @@ void HomeWidgetBoard::Private::tickTimerCard(WidgetCard *card)
     updateTimerCard(card);
 }
 
+void HomeWidgetBoard::Private::openCountdownSettings(WidgetCard *card)
+{
+    if (!card) {
+        return;
+    }
+    const QString title = card->config.value(QStringLiteral("title")).toString();
+    const QDate date = QDate::fromString(card->config.value(QStringLiteral("date")).toString(),
+                                          QStringLiteral("yyyy-MM-dd"));
+    CountdownDialog dialog(q->window() ? q->window() : q, title, date);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    card->config.insert(QStringLiteral("title"), dialog.title());
+    card->config.insert(QStringLiteral("date"),
+                        dialog.date().toString(QStringLiteral("yyyy-MM-dd")));
+    updateCountdownCard(card);
+    saveLayout();
+}
+
+void HomeWidgetBoard::Private::updateCountdownCard(WidgetCard *card)
+{
+    if (!card || !card->valueLabel) {
+        return;
+    }
+    const QDate target = QDate::fromString(
+        card->config.value(QStringLiteral("date")).toString(),
+        QStringLiteral("yyyy-MM-dd"));
+    const QString title = card->config.value(QStringLiteral("title")).toString();
+    if (!target.isValid()) {
+        card->valueLabel->setText(QStringLiteral("—"));
+        card->subLabel->setText(QStringLiteral("未设置日期"));
+        if (card->actionButton) {
+            card->actionButton->setText(QStringLiteral("设置日期"));
+        }
+        return;
+    }
+    const qint64 days = QDate::currentDate().daysTo(target);
+    const QString label = title.isEmpty() ? target.toString(QStringLiteral("yyyy-MM-dd"))
+                                          : title;
+    if (days > 0) {
+        card->valueLabel->setText(QStringLiteral("%1 天").arg(days));
+        card->subLabel->setText(QStringLiteral("还有 · %1").arg(label));
+    } else if (days < 0) {
+        card->valueLabel->setText(QStringLiteral("%1 天").arg(-days));
+        card->subLabel->setText(QStringLiteral("已过 · %1").arg(label));
+    } else {
+        card->valueLabel->setText(QStringLiteral("就是今天"));
+        card->subLabel->setText(label);
+    }
+    card->subLabel->setToolTip(target.toString(QStringLiteral("yyyy年M月d日")));
+    if (card->actionButton) {
+        card->actionButton->setText(title.isEmpty() ? QStringLiteral("设置日期")
+                                                    : QStringLiteral("修改"));
+    }
+}
+
+void HomeWidgetBoard::Private::updateYearProgressCard(WidgetCard *card)
+{
+    if (!card || !card->valueLabel) {
+        return;
+    }
+    const QDate today = QDate::currentDate();
+    const int dayOfYear = today.dayOfYear();
+    const int daysInYear = qMax(1, today.daysInYear());
+    const double percent = 100.0 * double(dayOfYear) / double(daysInYear);
+    card->valueLabel->setText(QStringLiteral("%1%").arg(qRound(percent)));
+    card->subLabel->setText(
+        QStringLiteral("第 %1 天 / 共 %2 天").arg(dayOfYear).arg(daysInYear));
+    if (card->meter) {
+        card->meter->setValue(percent / 100.0);
+        card->meter->setColor(card->accent);
+    }
+}
+
+void HomeWidgetBoard::Private::applyPingResult(int milliseconds)
+{
+    pingInProgress = false;
+    pingMs = milliseconds;
+    for (WidgetCard *card : cards) {
+        if (card->type != QStringLiteral("ping") || !card->valueLabel) {
+            continue;
+        }
+        if (milliseconds >= 0) {
+            card->valueLabel->setText(QStringLiteral("%1 ms").arg(milliseconds));
+            card->valueLabel->setStyleSheet(
+                QStringLiteral("color: %1; background: transparent;")
+                    .arg(Theme::TextPrimary.name()));
+        } else {
+            card->valueLabel->setText(QStringLiteral("超时"));
+            card->valueLabel->setStyleSheet(
+                QStringLiteral("color: %1; background: transparent;")
+                    .arg(Theme::Danger.name()));
+        }
+        card->subLabel->setText(QStringLiteral("223.5.5.5"));
+    }
+}
+
+void HomeWidgetBoard::Private::refreshPing()
+{
+    if (pingInProgress) {
+        return;
+    }
+    bool hasPingCard = false;
+    for (WidgetCard *card : cards) {
+        if (card->type == QStringLiteral("ping")) {
+            hasPingCard = true;
+            break;
+        }
+    }
+    if (!hasPingCard) {
+        return;
+    }
+    pingInProgress = true;
+    auto *process = new QProcess(q);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    QObject::connect(process,
+                     QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                     q, [this, process](int, QProcess::ExitStatus) {
+        const QString output = QString::fromLocal8Bit(process->readAll());
+        process->deleteLater();
+        static const QRegularExpression pattern(
+            QStringLiteral("(?:time|时间)\\s*[=<]\\s*(\\d+)\\s*ms"),
+            QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch match = pattern.match(output);
+        applyPingResult(match.hasMatch() ? match.captured(1).toInt() : -1);
+    });
+    QObject::connect(process, &QProcess::errorOccurred, q,
+                     [this, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            process->deleteLater();
+            applyPingResult(-1);
+        }
+    });
+#ifdef Q_OS_WIN
+    process->start(QStringLiteral("ping"),
+                   {QStringLiteral("-n"), QStringLiteral("1"),
+                    QStringLiteral("-w"), QStringLiteral("1200"),
+                    QStringLiteral("223.5.5.5")});
+#else
+    process->start(QStringLiteral("ping"),
+                   {QStringLiteral("-c"), QStringLiteral("1"),
+                    QStringLiteral("-W"), QStringLiteral("1"),
+                    QStringLiteral("223.5.5.5")});
+#endif
+    QTimer::singleShot(4000, process, [process]() {
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+        }
+    });
+}
+
+void HomeWidgetBoard::Private::scheduleSave()
+{
+    if (saveDebounce) {
+        saveDebounce->start();
+    }
+}
+
 void HomeWidgetBoard::Private::refreshSystemSnapshot()
 {
 #ifdef Q_OS_WIN
@@ -1546,6 +2043,47 @@ void HomeWidgetBoard::Private::refreshSystemSnapshot()
             cpuFreqGhz = mhz / 1000.0;
         }
     }
+
+    PMIB_IF_TABLE2 table = nullptr;
+    if (GetIfTable2(&table) == NO_ERROR && table) {
+        quint64 inOctets = 0;
+        quint64 outOctets = 0;
+        for (ULONG i = 0; i < table->NumEntries; ++i) {
+            const MIB_IF_ROW2 &row = table->Table[i];
+            if (row.Type == IF_TYPE_SOFTWARE_LOOPBACK) {
+                continue;
+            }
+            if (row.OperStatus != IfOperStatusUp) {
+                continue;
+            }
+            inOctets += row.InOctets;
+            outOctets += row.OutOctets;
+        }
+        FreeMibTable(table);
+        if (hasNetPrev) {
+            const double elapsed = netClock.isValid()
+                ? qMax(0.25, netClock.elapsed() / 1000.0) : 1.0;
+            const quint64 deltaIn = inOctets >= netPrevIn ? inOctets - netPrevIn : 0;
+            const quint64 deltaOut = outOctets >= netPrevOut ? outOctets - netPrevOut : 0;
+            netInRate = double(deltaIn) / elapsed;
+            netOutRate = double(deltaOut) / elapsed;
+        }
+        netPrevIn = inOctets;
+        netPrevOut = outOctets;
+        hasNetPrev = true;
+        netClock.restart();
+    }
+
+    SYSTEM_POWER_STATUS powerStatus{};
+    if (GetSystemPowerStatus(&powerStatus)) {
+        acOnline = powerStatus.ACLineStatus == 1;
+        const bool noBattery = (powerStatus.BatteryFlag & 128) != 0
+            || powerStatus.BatteryLifePercent == 255;
+        hasBattery = !noBattery;
+        batteryPercent = hasBattery ? int(powerStatus.BatteryLifePercent) : -1;
+        batteryCharging = (powerStatus.BatteryFlag & 8) != 0;
+    }
+    uptimeSeconds = qint64(GetTickCount64() / 1000ULL);
 #else
     cpuPercent = -1.0;
 #endif
@@ -1554,12 +2092,22 @@ void HomeWidgetBoard::Private::refreshSystemSnapshot()
 void HomeWidgetBoard::Private::updateSystemCards()
 {
     bool needed = false;
+    bool needDisk = false;
     for (WidgetCard *card : cards) {
         if (card->type == QStringLiteral("cpu")
             || card->type == QStringLiteral("memory")
             || card->type == QStringLiteral("swap")
-            || card->type == QStringLiteral("cpuFreq")) {
+            || card->type == QStringLiteral("cpuFreq")
+            || card->type == QStringLiteral("netSpeed")
+            || card->type == QStringLiteral("disk")
+            || card->type == QStringLiteral("uptime")
+            || card->type == QStringLiteral("power")) {
             needed = true;
+        }
+        if (card->type == QStringLiteral("disk")) {
+            needDisk = true;
+        }
+        if (needed && needDisk) {
             break;
         }
     }
@@ -1567,6 +2115,15 @@ void HomeWidgetBoard::Private::updateSystemCards()
         return;
     }
     refreshSystemSnapshot();
+    if (needDisk) {
+        const QStorageInfo storage = QStorageInfo::root();
+        diskTotal = storage.isValid() ? quint64(qMax<qint64>(0, storage.bytesTotal())) : 0;
+        const quint64 available = storage.isValid()
+            ? quint64(qMax<qint64>(0, storage.bytesAvailable())) : 0;
+        diskUsed = diskTotal > available ? diskTotal - available : 0;
+        diskPercent = diskTotal > 0 ? 100.0 * double(diskUsed) / double(diskTotal) : -1.0;
+        diskName = storage.rootPath();
+    }
     for (WidgetCard *card : cards) {
         if (card->type == QStringLiteral("cpu")) {
             if (cpuPercent < 0.0 || !card->valueLabel) {
@@ -1631,6 +2188,70 @@ void HomeWidgetBoard::Private::updateSystemCards()
             }
             card->subLabel->setText(
                 QStringLiteral("%1 线程 · 基础频率").arg(QThread::idealThreadCount()));
+        } else if (card->type == QStringLiteral("netSpeed")) {
+            card->valueLabel->setText(
+                QStringLiteral("↓ %1").arg(formatByteRate(netInRate)));
+            card->subLabel->setText(
+                QStringLiteral("↑ %1").arg(formatByteRate(netOutRate)));
+            card->subLabel->setToolTip(QStringLiteral("实时网络速率（约每秒刷新）"));
+        } else if (card->type == QStringLiteral("disk")) {
+            if (diskTotal == 0) {
+                card->valueLabel->setText(QStringLiteral("—"));
+                card->subLabel->setText(QStringLiteral("无法读取磁盘"));
+                if (card->meter) {
+                    card->meter->setValue(0.0);
+                }
+            } else {
+                card->valueLabel->setText(
+                    QStringLiteral("%1%").arg(qRound(diskPercent)));
+                card->subLabel->setText(
+                    QStringLiteral("%1 / %2")
+                        .arg(formatGigabytes(diskUsed), formatGigabytes(diskTotal)));
+                card->valueLabel->setToolTip(
+                    QStringLiteral("系统盘 %1").arg(diskName));
+                if (card->meter) {
+                    card->meter->setValue(diskPercent / 100.0);
+                    card->meter->setColor(colorForPercent(diskPercent));
+                }
+            }
+        } else if (card->type == QStringLiteral("uptime")) {
+            if (uptimeSeconds <= 0) {
+                card->valueLabel->setText(QStringLiteral("—"));
+                card->subLabel->setText(QStringLiteral("暂不可用"));
+            } else {
+                card->valueLabel->setText(formatUptime(uptimeSeconds));
+                const QDateTime bootTime = QDateTime::currentDateTime()
+                    .addSecs(-uptimeSeconds);
+                card->subLabel->setText(
+                    QStringLiteral("开机于 %1").arg(
+                        bootTime.toString(QStringLiteral("M月d日 HH:mm"))));
+            }
+        } else if (card->type == QStringLiteral("power")) {
+            if (!hasBattery) {
+                card->valueLabel->setText(acOnline ? QStringLiteral("接通电源")
+                                                   : QStringLiteral("未知"));
+                card->subLabel->setText(QStringLiteral("未检测到电池"));
+                if (card->meter) {
+                    card->meter->setValue(0.0);
+                }
+            } else {
+                card->valueLabel->setText(
+                    QStringLiteral("%1%").arg(batteryPercent));
+                card->subLabel->setText(
+                    batteryCharging ? QStringLiteral("充电中")
+                                    : acOnline ? QStringLiteral("已接通电源")
+                                               : QStringLiteral("电池供电"));
+                if (card->meter) {
+                    card->meter->setValue(batteryPercent / 100.0);
+                    QColor color = Theme::Accent;
+                    if (batteryPercent <= 20) {
+                        color = Theme::Danger;
+                    } else if (batteryPercent <= 40) {
+                        color = Theme::Amber;
+                    }
+                    card->meter->setColor(color);
+                }
+            }
         }
     }
 }
@@ -1646,6 +2267,10 @@ void HomeWidgetBoard::Private::tick()
                                                     QStringLiteral("M月d日 dddd")));
         } else if (card->type == QStringLiteral("timer")) {
             tickTimerCard(card);
+        } else if (card->type == QStringLiteral("countdownDays")) {
+            updateCountdownCard(card);
+        } else if (card->type == QStringLiteral("yearProgress")) {
+            updateYearProgressCard(card);
         }
     }
     updateSystemCards();
@@ -1714,6 +2339,17 @@ void HomeWidgetBoard::Private::applyGameStats(const GameStats &stats)
                 }
                 card->subLabel->setText(
                     QStringLiteral("最早：%1").arg(shortWorldName(stats.oldestWorld)));
+            }
+        } else if (card->type == QStringLiteral("latestSave")) {
+            if (stats.latestMs <= 0 || stats.latestWorld.isEmpty()) {
+                card->valueLabel->setText(QStringLiteral("—"));
+                card->subLabel->setText(QStringLiteral("暂无存档"));
+            } else {
+                card->valueLabel->setText(shortWorldName(stats.latestWorld));
+                card->subLabel->setText(
+                    QStringLiteral("最近修改 · %1")
+                        .arg(formatRelativeMs(stats.latestMs, nowMs)));
+                card->valueLabel->setToolTip(stats.latestWorld);
             }
         } else if (card->type == QStringLiteral("junkSize")) {
             card->valueLabel->setText(formatBytes(stats.junkBytes));
@@ -2068,6 +2704,7 @@ void HomeWidgetBoard::Private::addWidgetInteractive()
         }
         refreshWeatherCards(true);
         refreshGameStats();
+        refreshPing();
         tick();
     }
 }
@@ -2119,6 +2756,7 @@ void HomeWidgetBoard::Private::resetLayout()
     createDefaultLayout();
     refreshWeatherCards(true);
     refreshGameStats();
+    refreshPing();
     tick();
 }
 
@@ -2271,6 +2909,7 @@ void HomeWidgetBoard::refreshNow()
     d->tick();
     d->refreshWeatherCards(false);
     d->refreshGameStats();
+    d->refreshPing();
     d->relayout();
 }
 
@@ -2280,10 +2919,12 @@ void HomeWidgetBoard::showEvent(QShowEvent *event)
     d->tickTimer->start();
     d->weatherTimer->start();
     d->gameTimer->start();
+    d->pingTimer->start();
     d->relayout();
     d->tick();
     d->refreshWeatherCards(false);
     d->refreshGameStats();
+    d->refreshPing();
 }
 
 void HomeWidgetBoard::hideEvent(QHideEvent *event)
@@ -2292,4 +2933,5 @@ void HomeWidgetBoard::hideEvent(QHideEvent *event)
     d->tickTimer->stop();
     d->weatherTimer->stop();
     d->gameTimer->stop();
+    d->pingTimer->stop();
 }
